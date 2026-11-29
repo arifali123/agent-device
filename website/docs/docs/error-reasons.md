@@ -302,6 +302,11 @@ Treat a reason that this page does not list as unknown, not as an error in the r
 | `native_recording_recorder_unproven` | The probe could not prove no recorder is writing the pending artifact. |
 | `recording_destination_not_requested` | A remote recording was saved to the current directory because the request named no destination; a warning. |
 | `apple_simulator_recording_busy` | Another recorder holds the CoreSimulator host lock; `details.exitCode` is the `simctl` verdict. |
+| `ios_usb_capture_device_not_found` | No USB screen-capture source with the device name appeared on the host. |
+| `ios_usb_capture_device_ambiguous` | Two connected devices expose a USB screen-capture source with the same name. |
+| `ios_usb_capture_no_frames` | The capture source opened but sent no frame before the first-frame timeout. |
+| `ios_usb_capture_permission_denied` | macOS camera access is denied for the app that launched the daemon. |
+| `ios_usb_capture_start_busy` | Another recording on this host held the USB capture start lock for the whole lock timeout. |
 
 ### `replay`
 

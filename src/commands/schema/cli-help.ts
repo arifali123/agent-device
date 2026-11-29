@@ -412,6 +412,12 @@ Android physical-device prerequisites:
   Enable USB debugging and confirm the device appears in agent-device devices --platform android.
   Android does not need the iOS runner signing setup. For React Native/Expo Metro reachability, read help react-native.
 
+iOS physical-device recording:
+  Recording a CoreDevice iPhone or iPad uses runner screenshots by default (about 7 fps).
+  Start the daemon with AGENT_DEVICE_IOS_DEVICE_RECORDER=usb-capture to record the USB screen-capture source of the device instead (the source QuickTime Player records): native resolution near 60 fps, video only.
+  USB capture needs a USB cable, an awake and unlocked screen, a device name no other connected device has, and macOS camera access for the app that runs agent-device. The first frame can take several seconds.
+  A device connected over the network, or through a scoped provider, keeps the runner recorder.
+
 Runner and daemon lifecycle (applies to simulators too):
   open without --relaunch is idempotent-foreground for an already-running app, except native macOS app opens keep it in the background (help macos); neither restarts the process. open --relaunch restarts the app; on iOS simulators this collapses to one simctl launch --terminate-running-process call instead of a separate terminate-then-launch.
   If a relaunch leaves an existing session's device effects unconfirmed, close can release its claim; idle shutdown retries cleanup and leaves an unconfirmed claim stale, while embedded runtimes and AGENT_DEVICE_DAEMON_IDLE_TIMEOUT_MS=0 require close because they do not shut down for idleness.

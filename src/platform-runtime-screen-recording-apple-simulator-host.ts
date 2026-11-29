@@ -38,9 +38,20 @@ const appleSimulatorRecordingCommandMatches: ManagedProcessCommandMatcher = (
   );
 };
 
-type AppleSimulatorExit =
+export type AppleHostRecorderExit =
   | Readonly<{ kind: 'exited'; result: HostCommandResult }>
   | Readonly<{ kind: 'failed'; error: unknown }>;
+
+/**
+ * A host process that records one Apple device into `outputPath` and stops on SIGINT. The file it
+ * creates is its readiness signal, and `startError` names why it exited before that file appeared.
+ */
+export type AppleHostRecorder = Readonly<{
+  label: string;
+  readyTimeoutMs: number;
+  start(): AppleSimulatorScreenRecordingProcess | Promise<AppleSimulatorScreenRecordingProcess>;
+  startError(outcome: AppleHostRecorderExit): Error;
+}>;
 
 export async function startAppleSimulatorRecording(
   device: DeviceInfo,
@@ -49,13 +60,28 @@ export async function startAppleSimulatorRecording(
 ): Promise<ScreenRecordingBackgroundProcess> {
   const { resolveAppleSimulatorScreenRecordingTransport } =
     await import('./platform-runtime-screen-recording-apple-transport.ts');
+  return await startAppleHostRecorder(
+    {
+      label: 'simctl recordVideo',
+      readyTimeoutMs: READY_TIMEOUT_MS,
+      start: () =>
+        resolveAppleSimulatorScreenRecordingTransport().start({ device, outputPath, signal }),
+      startError: simulatorStartError,
+    },
+    outputPath,
+    signal,
+  );
+}
+
+export async function startAppleHostRecorder(
+  recorder: AppleHostRecorder,
+  outputPath: string,
+  signal?: AbortSignal,
+): Promise<ScreenRecordingBackgroundProcess> {
   signal?.throwIfAborted();
   let background: AppleSimulatorScreenRecordingProcess | undefined;
   try {
-    background = await acquireSimulatorProcess(
-      resolveAppleSimulatorScreenRecordingTransport().start({ device, outputPath, signal }),
-      signal,
-    );
+    background = await acquireSimulatorProcess(recorder.start(), signal);
     signal?.throwIfAborted();
   } catch (error) {
     if (background) await rollbackAcquiredSimulatorProcess(background);
@@ -63,12 +89,17 @@ export async function startAppleSimulatorRecording(
     signal?.throwIfAborted();
     throw error;
   }
-  if (!background) throw new Error('simctl recordVideo acquisition did not return a process');
+  if (!background) throw new Error(`${recorder.label} acquisition did not return a process`);
   let rootMarker: ManagedProcessIdentity | undefined;
   try {
-    rootMarker = await waitForManagedProcessIdentity(background.child.pid, background.wait, signal);
+    rootMarker = await waitForManagedProcessIdentity(
+      recorder,
+      background.child.pid,
+      background.wait,
+      signal,
+    );
     if (!rootMarker) {
-      throw new Error('simctl recordVideo did not expose a complete process identity');
+      throw new Error(`${recorder.label} did not expose a complete process identity`);
     }
   } catch (error) {
     await rollbackAcquiredSimulatorProcess(background);
@@ -76,14 +107,14 @@ export async function startAppleSimulatorRecording(
     throw error;
   }
   try {
-    await waitForReadiness(outputPath, background.wait, signal);
+    await waitForReadiness(recorder, outputPath, background.wait, signal);
     // `runCmdBackground('xcrun', ...)` may briefly expose its shell wrapper before that
     // process execs CoreSimulator's `simctl`. Read the root identity again after the output
     // proves the recorder is ready so the durable descriptor and generic startup reaper share
     // the stable post-exec identity already used by the live Apple matcher.
     const postExecRootMarker = (await resolveManagedProcessIdentity(rootMarker.pid)) ?? rootMarker;
     const markers = await resolveManagedProcessTree(postExecRootMarker);
-    return createAppleSimulatorProcess(background, markers);
+    return createAppleSimulatorProcess(recorder.label, background, markers);
   } catch (error) {
     await terminateManagedProcessSet(
       [rootMarker],
@@ -98,6 +129,7 @@ export async function startAppleSimulatorRecording(
 }
 
 async function waitForManagedProcessIdentity(
+  recorder: AppleHostRecorder,
   pid: number | undefined,
   wait: Promise<HostCommandResult>,
   signal?: AbortSignal,
@@ -114,7 +146,7 @@ async function waitForManagedProcessIdentity(
         ? delay(IDENTITY_POLL_MS, signal).then(() => undefined)
         : Promise.resolve(undefined),
     ]);
-    if (exit) throw startError(exit);
+    if (exit) throw recorder.startError(exit);
   }
   return undefined;
 }
@@ -168,6 +200,7 @@ async function rollbackAcquiredSimulatorProcess(
 }
 
 function createAppleSimulatorProcess(
+  label: string,
   background: AppleSimulatorScreenRecordingProcess,
   markers: readonly ManagedProcessIdentity[],
 ): ScreenRecordingBackgroundProcess {
@@ -177,7 +210,7 @@ function createAppleSimulatorProcess(
     terminateManagedProcessSet(markers, background, appleSimulatorRecordingCommandMatches).then(
       (outcome) => {
         if (outcome === 'ownership-lost') {
-          throw new Error('simctl recordVideo process ownership changed before cleanup');
+          throw new Error(`${label} process ownership changed before cleanup`);
         }
         terminatedByOwner = outcome === 'terminated';
       },
@@ -216,40 +249,43 @@ export async function terminateAppleSimulatorRecordingProcess(marker: ManagedPro
 }
 
 async function waitForReadiness(
+  recorder: AppleHostRecorder,
   outputPath: string,
   wait: Promise<HostCommandResult>,
   signal?: AbortSignal,
 ): Promise<void> {
   const processExit = observeSimulatorExit(wait);
-  let settled: AppleSimulatorExit | undefined;
+  let settled: AppleHostRecorderExit | undefined;
   void processExit.then((outcome) => {
     settled = outcome;
   });
   await Promise.resolve();
-  const attempts = Math.ceil(READY_TIMEOUT_MS / READY_POLL_MS);
+  const attempts = Math.ceil(recorder.readyTimeoutMs / READY_POLL_MS);
   for (let attempt = 0; attempt <= attempts; attempt += 1) {
     signal?.throwIfAborted();
-    if (settled) throw startError(settled);
+    if (settled) throw recorder.startError(settled);
     if (fs.existsSync(outputPath)) {
       const exit = await Promise.race([
         processExit,
         delay(LIVENESS_GRACE_MS, signal).then(() => undefined),
       ]);
-      if (exit) throw startError(exit);
+      if (exit) throw recorder.startError(exit);
       return;
     }
     if (attempt === attempts) {
-      throw new Error(`simctl recordVideo did not create its output within ${READY_TIMEOUT_MS}ms`);
+      throw new Error(
+        `${recorder.label} did not create its output within ${recorder.readyTimeoutMs}ms`,
+      );
     }
     const exit = await Promise.race([
       processExit,
       delay(READY_POLL_MS, signal).then(() => undefined),
     ]);
-    if (exit) throw startError(exit);
+    if (exit) throw recorder.startError(exit);
   }
 }
 
-function observeSimulatorExit(wait: Promise<HostCommandResult>): Promise<AppleSimulatorExit> {
+function observeSimulatorExit(wait: Promise<HostCommandResult>): Promise<AppleHostRecorderExit> {
   return wait.then(
     (result) => ({ kind: 'exited' as const, result }),
     (error: unknown) => ({ kind: 'failed' as const, error }),
@@ -262,7 +298,7 @@ const APPLE_SIMULATOR_RECORDING_REASONS = {
   busy: { reason: 'apple_simulator_recording_busy' },
 } as const satisfies ReasonTable<'record'>;
 
-function startError(outcome: AppleSimulatorExit): Error {
+function simulatorStartError(outcome: AppleHostRecorderExit): Error {
   if (outcome.kind === 'failed') {
     return outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
   }
