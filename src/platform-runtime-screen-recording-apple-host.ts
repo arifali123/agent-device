@@ -27,6 +27,11 @@ export function createAppleScreenRecordingHost(
         await import('./platform-runtime-screen-recording-apple-usb-capture-host.ts');
       return await startAppleUsbCaptureRecording(host, device, outputPath, signal);
     },
+    startUsbCaptureStream: async (device, limits, signal) => {
+      const { startAppleUsbCaptureStream } =
+        await import('./platform-runtime-screen-recording-apple-usb-capture-host.ts');
+      return await startAppleUsbCaptureStream(host, device, limits, signal);
+    },
     inspectProcess: async (marker) => {
       const { inspectAppleHostRecorderProcess } =
         await import('./platform-runtime-screen-recording-apple-host-recorder.ts');

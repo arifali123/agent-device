@@ -87,6 +87,8 @@ function createLazyAppleHost(host: HostEnvironment): ScreenRecordingRuntimeHost[
     physicalDeviceRecorder: async (device) => await (await load()).physicalDeviceRecorder(device),
     startUsbCapture: async (device, outputPath, signal) =>
       await (await load()).startUsbCapture(device, outputPath, signal),
+    startUsbCaptureStream: async (device, limits, signal) =>
+      await (await load()).startUsbCaptureStream(device, limits, signal),
     inspectProcess: async (marker) => await (await load()).inspectProcess(marker),
     terminateProcess: async (marker) => await (await load()).terminateProcess(marker),
     inspectRunner: async (device, sessionId, authority) =>

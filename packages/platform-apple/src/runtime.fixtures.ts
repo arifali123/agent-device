@@ -66,6 +66,9 @@ export function platformRuntimeHostFixture(): PlatformRuntimeHost {
         startUsbCapture: async () => {
           throw new Error('unused');
         },
+        startUsbCaptureStream: async () => {
+          throw new Error('unused');
+        },
         inspectProcess: async () => 'missing',
         terminateProcess: async () => 'already-missing',
         inspectRunner: async () => 'missing',

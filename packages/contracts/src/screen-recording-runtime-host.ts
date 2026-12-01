@@ -75,6 +75,47 @@ export type IosUsbCaptureStart =
   | Readonly<{ status: 'recording'; process: ScreenRecordingBackgroundProcess }>
   | Readonly<{ status: 'unavailable'; reason: IosUsbCaptureFallbackReason; message: string }>;
 
+/** The stream limits the USB capture helper applies. An unset limit keeps the helper's default. */
+export type IosUsbCaptureStreamLimits = Readonly<{
+  maxLongEdge?: number;
+  maxFps?: number;
+  bitsPerSecond?: number;
+}>;
+
+/**
+ * The encoded size and orientation of a USB capture stream. The helper reports it when the format
+ * starts and on every change, just before the description of the new format.
+ */
+export type IosUsbCaptureStreamFormat = Readonly<{
+  width: number;
+  height: number;
+  orientation: 'portrait' | 'landscape';
+}>;
+
+/** A live H.264 stream of a physical iPhone or iPad from its USB screen-capture source. */
+export type IosUsbCaptureStream = Readonly<{
+  /**
+   * The stream records from the first description on: a big-endian u32 length that counts the tag
+   * and the payload, a u8 tag (1 `avcC` description, 2 keyframe, 3 delta frame; skip any other), and
+   * the payload. Frames are AVCC, not Annex B. The capture never waits for this reader: one that falls
+   * about half a second of stream behind loses frames, and resumes at the next keyframe.
+   */
+  records: AsyncIterable<Uint8Array>;
+  /** The format of the frames after the latest description the helper reported. */
+  format(): IosUsbCaptureStreamFormat | undefined;
+  /** Calls `listener` with each later format. Answers a function that removes it. */
+  onFormat(listener: (format: IosUsbCaptureStreamFormat) => void): () => void;
+  /** Settles when the helper exits; `stderr` holds the end of its stderr. */
+  wait: Promise<HostCommandResult>;
+  /** Stops the helper with SIGTERM, and with SIGKILL when it does not exit in time. */
+  stop(): Promise<void>;
+}>;
+
+/** A USB capture stream start: streaming once its first record is on stdout, or unavailable before that. */
+export type IosUsbCaptureStreamStart =
+  | Readonly<{ status: 'streaming'; stream: IosUsbCaptureStream }>
+  | Extract<IosUsbCaptureStart, { status: 'unavailable' }>;
+
 export type AppleScreenRecordingClockAnchor = Readonly<{
   wallClockAtMs: number;
   uptimeMs: number;
@@ -98,6 +139,12 @@ export type AppleScreenRecordingHost = Readonly<{
     outputPath: string,
     signal?: AbortSignal,
   ): Promise<IosUsbCaptureStart>;
+  /** Streams a cabled iPhone or iPad live, choosing its capture source as `startUsbCapture` does. */
+  startUsbCaptureStream(
+    device: DeviceInfo,
+    limits: IosUsbCaptureStreamLimits,
+    signal?: AbortSignal,
+  ): Promise<IosUsbCaptureStreamStart>;
   inspectProcess(marker: ManagedProcessIdentity): Promise<ManagedProcessOwnership>;
   terminateProcess(
     marker: ManagedProcessIdentity,

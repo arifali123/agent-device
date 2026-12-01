@@ -11,6 +11,7 @@ import {
   inventoryNamesakes,
   selectApplePhysicalDeviceRecorder,
   startAppleUsbCaptureRecording,
+  startAppleUsbCaptureStream,
   UsbCaptureUnavailable,
   usbCaptureStartError,
 } from './platform-runtime-screen-recording-apple-usb-capture-host.ts';
@@ -247,11 +248,11 @@ test('two capture sources with the device name fall back to the runner without t
 
 const SOURCE_A = '5F5AED56-0000-4000-8000-00000000000A';
 
-/** A helper whose stdout carries `stdout`, as the Swift helper prints it before its first frame. */
-function helperPrinting(stdout: string) {
+/** A helper whose stderr carries `stderr`, as the Swift helper prints it before its first frame. */
+function helperPrinting(stderr: string) {
   const stream = new PassThrough();
-  stream.end(stdout);
-  return { child: { pid: 4242, kill: vi.fn(), stdout: stream }, wait: new Promise(() => {}) };
+  stream.end(stderr);
+  return { child: { pid: 4242, kill: vi.fn(), stderr: stream }, wait: new Promise(() => {}) };
 }
 
 /** A recording process whose helper exits only when it is terminated. */
@@ -263,10 +264,10 @@ function liveRecording() {
   return { markers: [], wait, terminate: vi.fn(async () => exit()) };
 }
 
-/** The next host recorder start launches the helper, which prints `stdout`, then records. */
-function recordsPrinting(stdout: string) {
+/** The next host recorder start launches the helper, which prints `stderr`, then records. */
+function recordsPrinting(stderr: string) {
   const process = liveRecording();
-  swiftHelper.startSwiftHelper.mockResolvedValueOnce(helperPrinting(stdout));
+  swiftHelper.startSwiftHelper.mockResolvedValueOnce(helperPrinting(stderr));
   hostRecorder.startAppleHostRecorder.mockImplementationOnce(
     async ({ start }: { start: () => Promise<unknown> }) => {
       await start();
@@ -456,12 +457,12 @@ test('a capture source store that cannot be written keeps the recording', async 
   expect(helperArgs(1)).not.toContain('--device-uid');
 });
 
-test('a helper that never reports its source keeps the recording and loses the stdout reader', async () => {
+test('a helper that never reports its source keeps the recording and loses the stderr reader', async () => {
   const cabled = iphone('00008130-000000000000A07E');
-  const stdout = new PassThrough();
+  const stderr = new PassThrough();
   const process = liveRecording();
   swiftHelper.startSwiftHelper.mockResolvedValueOnce({
-    child: { pid: 4242, kill: vi.fn(), stdout },
+    child: { pid: 4242, kill: vi.fn(), stderr },
     wait: new Promise(() => {}),
   });
   hostRecorder.startAppleHostRecorder.mockImplementationOnce(
@@ -478,7 +479,7 @@ test('a helper that never reports its source keeps the recording and loses the s
   } finally {
     vi.useRealTimers();
   }
-  expect(stdout.listenerCount('data')).toBe(0);
+  expect(stderr.listenerCount('data')).toBe(0);
   expect(fs.existsSync(path.join(home, '.agent-device', 'ios-usb-capture-sources'))).toBe(false);
 });
 
@@ -559,3 +560,56 @@ test.each([
     expect(fs.statSync(record).mode & 0o777).toBe(0o600);
   },
 );
+
+/** A stream helper that printed `stderr` and wrote `records`, and exits with `exitCode` if given. */
+function streamHelper(stderr: string, records: Buffer, exitCode?: number) {
+  const stdout = new PassThrough();
+  const errors = new PassThrough();
+  errors.write(stderr);
+  if (records.length > 0) stdout.write(records);
+  const wait =
+    exitCode === undefined
+      ? new Promise(() => {})
+      : Promise.resolve({ stdout: '', stderr: '', exitCode });
+  swiftHelper.startSwiftHelper.mockResolvedValueOnce({
+    child: { pid: 4242, kill: vi.fn(), stdout, stderr: errors },
+    wait,
+  });
+}
+
+async function streamIn(target: DeviceInfo, inventory: () => Promise<readonly DeviceInfo[]>) {
+  return await withTestDeviceInventory(
+    { local: inventory },
+    async () => await startAppleUsbCaptureStream({ env: {}, cwd: '/' }, target, { maxFps: 60 }),
+  );
+}
+
+test('a stream start learns its source like a recording and hands over its records from the first byte', async () => {
+  const cabled = iphone('00008130-000000000000A0AE');
+  const inventory = vi.fn(async () => [cabled]);
+  const description = Buffer.from([0, 0, 0, 3, 1, 0xaa, 0x01]);
+  streamHelper(`capture-source-uid ${SOURCE_A}\nstream-format 590x1280 portrait\n`, description);
+
+  const started = await streamIn(cabled, inventory);
+  if (started.status !== 'streaming') throw new Error(JSON.stringify(started));
+  const first = await started.stream.records[Symbol.asyncIterator]().next();
+  expect(Buffer.from(first.value!)).toEqual(description);
+  expect(started.stream.format()).toEqual({ width: 590, height: 1280, orientation: 'portrait' });
+  expect(helperArgs(0)).toEqual(expect.arrayContaining(['--stream', '--stream-max-fps', '60']));
+  expect(helperArgs(0)).not.toContain('--output');
+  expect(hostRecorder.startAppleHostRecorder).not.toHaveBeenCalled();
+
+  streamHelper(`capture-source-uid ${SOURCE_A}\n`, description);
+  await streamIn(cabled, inventory);
+  expect(helperArgs(1)).toEqual(expect.arrayContaining(['--device-uid', SOURCE_A]));
+  expect(inventory).toHaveBeenCalledOnce();
+});
+
+test('a stream helper that finds no source before its first record falls back like a recording', async () => {
+  const cabled = iphone('00008130-000000000000A0BE');
+  streamHelper('no USB capture device named iPhone appeared\n', Buffer.alloc(0), 3);
+  await expect(streamIn(cabled, async () => [cabled])).resolves.toMatchObject({
+    status: 'unavailable',
+    reason: 'ios_usb_capture_device_not_found',
+  });
+});

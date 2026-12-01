@@ -54,5 +54,7 @@ test('each helper compiles exactly its own sources, main file first', () => {
   ]);
   expect(IOS_USB_CAPTURE_SOURCES.map((source) => source.fileName)).toEqual([
     'ios-usb-capture.swift',
+    'UsbCaptureStreamRecords.swift',
+    'UsbCaptureStreamEncoder.swift',
   ]);
 });
