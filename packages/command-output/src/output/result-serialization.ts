@@ -72,6 +72,9 @@ export function serializeDevice(device: AgentDeviceDevice): Record<string, unkno
     ...(device.osVersion ? { osVersion: device.osVersion } : {}),
     ...(typeof device.booted === 'boolean' ? { booted: device.booted } : {}),
     ...(device.claimedBy ? { claimedBy: device.claimedBy } : {}),
+    ...(typeof device.usbStreamAvailable === 'boolean'
+      ? { usbStreamAvailable: device.usbStreamAvailable }
+      : {}),
   };
 }
 

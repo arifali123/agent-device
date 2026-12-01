@@ -63,7 +63,12 @@ import {
   type DaemonCommandName,
 } from '@agent-device/command-surface';
 import type { CommandResult } from '@agent-device/command-registry/command-result';
-import { createDaemonTransport, createRequestGuard } from '@agent-device/daemon-client';
+import {
+  createDaemonTransport,
+  createRequestGuard,
+  resolveDaemonHttpRoute,
+  type DaemonHttpRoute,
+} from '@agent-device/daemon-client';
 import {
   daemonBaseUrlIsLocal,
   resolveDaemonPaths,
@@ -80,6 +85,7 @@ import { captureHostEnvironment } from '@agent-device/host-kit/process';
 import type { HostEnvironment } from '@agent-device/kernel/source-value';
 import { createLeaseClient } from './lease-client.ts';
 import { normalizeScreenshotCaptureResult } from './screenshot-result.ts';
+import { openDeviceStream, readDeviceStreamTarget } from './device-stream.ts';
 
 export { pickScreenshotResultData } from './screenshot-result.ts';
 
@@ -90,6 +96,8 @@ export function createAgentDeviceClient(
     host?: HostEnvironment;
     /** The operator-configured device selector enforced on every request. */
     devicePin?: DevicePin;
+    /** Resolves a daemon HTTP route and its credentials; the daemon client's resolver by default. */
+    resolveHttpRoute?: typeof resolveDaemonHttpRoute;
   } = {},
 ): AgentDeviceClient {
   const host = deps.host ?? captureHostEnvironment(process);
@@ -180,6 +188,31 @@ export function createAgentDeviceClient(
     return (response.data ?? {}) as Record<string, unknown>;
   };
 
+  // The stream route of the selected device, on the daemon this client's requests reach.
+  const resolveStreamRoute = async (
+    options: InternalRequestOptions,
+  ): Promise<{ data: Record<string, unknown>; route: DaemonHttpRoute }> => {
+    const data = await executeCommand<Record<string, unknown>>('stream', options);
+    const merged = mergeClientOptions(config, options);
+    const route = await (deps.resolveHttpRoute ?? resolveDaemonHttpRoute)(
+      {
+        session: resolveSessionName(merged.session),
+        command: 'stream',
+        positionals: [],
+        flags: buildRequestFlags(merged, undefined),
+        meta: buildMeta(merged),
+      },
+      readRequiredString(data, 'path'),
+      {
+        authToken: merged.daemonAuthToken,
+        daemonLifecycle: merged.daemonLifecycle,
+        ...(daemonBinding ? { daemonBinding } : {}),
+      },
+      host,
+    );
+    return { data, route };
+  };
+
   const listSessions = async (options = {}) => {
     const data = await execute(INTERNAL_COMMANDS.sessionList, [], options);
     const sessions = Array.isArray(data.sessions) ? data.sessions : [];
@@ -263,6 +296,18 @@ export function createAgentDeviceClient(
       boot: async (options = {}) => await executeCommand<CommandResult<'boot'>>('boot', options),
       shutdown: async (options = {}) =>
         await executeCommand<CommandResult<'shutdown'>>('shutdown', options),
+      streamUrl: async (options = {}) => {
+        const { data, route } = await resolveStreamRoute(options);
+        return readDeviceStreamTarget(data, route.url);
+      },
+      stream: async (options = {}) => {
+        const { data, route } = await resolveStreamRoute(options);
+        return await openDeviceStream(
+          readDeviceStreamTarget(data, route.url),
+          route,
+          mergeClientOptions(config, options).signal,
+        );
+      },
     },
     sessions: {
       list: async (options = {}) => await listSessions(options),

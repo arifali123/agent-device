@@ -54,17 +54,23 @@ export type ApplePhysicalDeviceRecorder = 'runner' | 'usb-capture';
  */
 export const IOS_USB_CAPTURE_FALLBACK_REASONS = {
   // Neither the USB screen-capture source learned for the device nor another source with the device name appeared on the host.
-  deviceNotFound: { reason: 'ios_usb_capture_device_not_found' },
+  deviceNotFound: { reason: 'ios_usb_capture_device_not_found', commands: ['stream'] },
   // The capture source opened but sent no frame before the first-frame timeout.
-  noFrames: { reason: 'ios_usb_capture_no_frames' },
+  noFrames: { reason: 'ios_usb_capture_no_frames', commands: ['stream'] },
   // macOS camera access is not authorized for the app that launched the daemon. Nothing prompts for it.
-  cameraAccessNotAuthorized: { reason: 'ios_usb_capture_camera_access_not_authorized' },
+  cameraAccessNotAuthorized: {
+    reason: 'ios_usb_capture_camera_access_not_authorized',
+    commands: ['stream'],
+  },
   // Another USB capture recording on this Mac, of any user, held the start lock for the whole lock timeout.
-  startBusy: { reason: 'ios_usb_capture_start_busy' },
+  startBusy: { reason: 'ios_usb_capture_start_busy', commands: ['stream'] },
   // No capture source is learned for the device, and the device name is not unique among the unlearned: another Apple device in the daemon's inventory, cabled or wireless, with no learned source, or another USB capture source on this Mac not learned for another device, has it, or the inventory could not be read.
-  deviceNameShared: { reason: 'ios_usb_capture_device_name_shared' },
+  deviceNameShared: { reason: 'ios_usb_capture_device_name_shared', commands: ['stream'] },
   // Another Apple device learned the capture source that matched the device name while this start ran.
-  sourceOfAnotherDevice: { reason: 'ios_usb_capture_source_of_another_device' },
+  sourceOfAnotherDevice: {
+    reason: 'ios_usb_capture_source_of_another_device',
+    commands: ['stream'],
+  },
 } as const satisfies ReasonTable<'record'>;
 
 export type IosUsbCaptureFallbackReason =

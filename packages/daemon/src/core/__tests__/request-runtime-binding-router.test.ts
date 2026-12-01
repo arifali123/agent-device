@@ -236,6 +236,7 @@ function makeGateway(disposeError?: Error) {
         screenRecordingStart: unavailableRecording,
         screenRecordingReattach: unavailableRecording,
         screenRecordingCleanup: unavailableRecording,
+        prepareScreenStream: unavailableRecording,
         ensureReady: { available: true as const },
         bootTarget: { available: true as const },
         bootTargetHeadless: unavailableRecording,

@@ -6,6 +6,7 @@ import {
   resolveSessionAppBundleIdForTarget,
   validateOpenRelaunchTarget,
 } from './platform-runtime-open-target.ts';
+import { selectUsbStreamableDevices } from './platform-runtime-ios-usb-capture-stream-host.ts';
 import type { DaemonPlatformServices } from '@agent-device/daemon';
 
 /**
@@ -22,5 +23,6 @@ export function createDaemonPlatformServices(): DaemonPlatformServices {
     resolveRequestedOpenSurface,
     validateOpenRelaunchTarget,
     resolveSessionAppBundleIdForTarget,
+    usbStreamableDevices: selectUsbStreamableDevices,
   });
 }

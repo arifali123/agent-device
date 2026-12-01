@@ -127,6 +127,9 @@ export function normalizeDevice(value: unknown): AgentDeviceDevice {
     ...readDeviceDescription(record),
     identifiers: buildDeviceIdentifiers(platform, id, name),
     ...readClaimedBy(record),
+    ...(typeof record.usbStreamAvailable === 'boolean'
+      ? { usbStreamAvailable: record.usbStreamAvailable }
+      : {}),
     ...buildClientDevicePlatformFields(platform, id),
   };
 }

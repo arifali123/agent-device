@@ -106,6 +106,7 @@ const SESSION_COMMAND_HANDLER_IMPLS = {
   devices: handleSessionInventoryCommandGroup,
   capabilities: handleSessionInventoryCommandGroup,
   apps: handleSessionInventoryCommandGroup,
+  stream: handleSessionInventoryCommandGroup,
   doctor: async ({
     host,
     req,

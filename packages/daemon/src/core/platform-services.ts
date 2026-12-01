@@ -37,4 +37,9 @@ export type DaemonPlatformServices = Readonly<{
     openTarget: string | undefined,
     currentAppBundleId: string | undefined,
   ): Promise<string | undefined>;
+  /**
+   * The ids of the devices that can stream live now: physical iPhones and iPads on a USB cable of
+   * this host. One host read answers every device, and no capture source is opened.
+   */
+  usbStreamableDevices(devices: readonly DeviceInfo[]): Promise<ReadonlySet<string>>;
 }>;

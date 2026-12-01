@@ -187,6 +187,9 @@ const REPLAY_SCRIPT_LINE_PLANS = {
   viewport: GENERIC_REPLAY_LINE,
   audit: { waived: 'audit reports one observation and is never recorded in replay scripts' },
   human_control: { waived: 'host-local control commands are never recorded in replay scripts' },
+  stream: {
+    waived: 'stream writes a binary stream to stdout and is never recorded in replay scripts',
+  },
   install_source: GENERIC_REPLAY_LINE,
   lease_allocate: GENERIC_REPLAY_LINE,
   lease_heartbeat: GENERIC_REPLAY_LINE,

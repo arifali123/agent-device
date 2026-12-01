@@ -60,7 +60,9 @@ import {
   type PlatformRuntimeOperations,
   appStateUse,
   appsRuntimeUse,
+  screenStreamRuntimeUse,
 } from '@agent-device/contracts/platform-runtime-operations';
+import { deviceStreamHttpPath } from '@agent-device/contracts/device-stream';
 import { ensureAppsRuntimeReady, listAppsFromRuntime } from '../../../execution/apps-runtime.ts';
 import type {
   BindDeviceRuntime,
@@ -89,7 +91,7 @@ export async function handleSessionInventoryCommands(
     case 'session_list':
       return sessionListInventoryResponse(req, sessionStore);
     case 'devices':
-      return await devicesInventoryResponse(req, params.host.env);
+      return await devicesInventoryResponse(req, params.host.env, params.platformServices);
     case 'capabilities':
       return await capabilitiesInventoryResponse({
         req,
@@ -109,9 +111,49 @@ export async function handleSessionInventoryCommands(
         inspectFacts: params.inspectFacts,
         providerAppCatalog: params.providerAppCatalog,
       });
+    case 'stream':
+      return await streamTargetResponse({
+        req,
+        sessionName,
+        sessionStore,
+        bindDevice: params.bindDevice,
+        platformServices: params.platformServices,
+        inspectFacts: params.inspectFacts,
+      });
     default:
       return null;
   }
+}
+
+/**
+ * The stream route of the selected device, once its owner admits a stream and the device is on a USB
+ * cable now. The route itself starts the capture; this request takes no device claim.
+ */
+async function streamTargetResponse(params: {
+  req: DaemonRequest;
+  sessionName: string;
+  sessionStore: SessionStore;
+  bindDevice?: BindDeviceRuntime;
+  platformServices: DaemonPlatformServices;
+  inspectFacts?: InspectDeviceRuntimeFacts;
+}): Promise<DaemonResponse> {
+  const resolution = await resolveInventoryCommandDevice(params);
+  if ('response' in resolution) return resolution.response;
+  const { device } = resolution;
+  const fact = (await requireRuntimeFacts(params.inspectFacts)(device)).operations
+    .prepareScreenStream;
+  if (!fact.available) return unsupportedOperationResponse('stream', fact);
+  const runtime = await requireRuntimeBinding(params.bindDevice)(device, screenStreamRuntimeUse);
+  await runtime.operations.prepareScreenStream();
+  return {
+    ok: true,
+    data: {
+      platform: publicPlatformString(device),
+      device: device.name,
+      id: device.id,
+      path: deviceStreamHttpPath(device.id),
+    },
+  };
 }
 
 function sessionListInventoryResponse(
@@ -160,15 +202,22 @@ function publicSessionInfo({ address, session }: SessionRef, sessionStore: Sessi
 async function devicesInventoryResponse(
   req: DaemonRequest,
   env: HostEnvironment['env'],
+  platformServices: DaemonPlatformServices,
 ): Promise<DaemonResponse> {
   try {
     const claims = await blockingClaims(env);
+    const devices = await resolveInventoryDevices(req, env);
+    const streamable = await platformServices.usbStreamableDevices(devices);
     return {
       ok: true,
       data: {
-        devices: (await resolveInventoryDevices(req, env)).map((device) => ({
+        devices: devices.map((device) => ({
           ...publicDeviceInfo(device),
           ...claimedByProjection(device, claims),
+          // Every Apple device says whether `stream` can watch it now.
+          ...(isApplePlatform(device.platform)
+            ? { usbStreamAvailable: streamable.has(device.id) }
+            : {}),
         })),
       },
     };

@@ -292,6 +292,7 @@ test('human-control admission derives existing semantics and treats unclassified
     'apps',
     'appstate',
     'doctor',
+    'stream',
     'human_control',
     'lease_heartbeat',
   ]) {

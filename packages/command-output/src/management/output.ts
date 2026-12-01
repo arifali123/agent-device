@@ -4,6 +4,7 @@ import type {
   AgentDeviceCapabilitiesResult,
   AgentDeviceDevice,
   AgentDeviceSession,
+  AgentDeviceStreamTarget,
   AppCloseResult,
   AppDeployResult,
   AppInstallFromSourceResult,
@@ -248,7 +249,13 @@ function escapeDoctorCheckText<T extends Record<string, unknown>>(check: T): T {
   ) as T;
 }
 
+/** `stream --url`: the URL alone on stdout, so a script can hand it to another program. */
+function streamUrlCliOutput(result: AgentDeviceStreamTarget): CliOutput {
+  return { data: result, text: result.url };
+}
+
 export const managementCliOutputFormatters = {
+  stream: resultOutput(streamUrlCliOutput),
   boot: resultOutput(bootCliOutput),
   shutdown: resultOutput(shutdownCliOutput),
   devices: resultOutput(devicesCliOutput),

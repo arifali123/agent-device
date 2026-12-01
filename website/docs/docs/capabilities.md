@@ -202,6 +202,7 @@ What a **Yes** does not claim:
 | Capability and reference | iOS Simulator | iOS device (CoreDevice) | Android emulator | Android device | HarmonyOS emulator | HarmonyOS device |
 | --- | --- | --- | --- | --- | --- | --- |
 | [Screen recording](/docs/commands#media-and-logs) | Yes | Yes | Yes | Yes | No | Yes |
+| [Live screen stream](/docs/commands#live-screen-stream) | No | Yes | No | No | No | No |
 | [App logs](/docs/debugging-profiling#logs) | Yes | Yes | Yes | Yes | Yes | Yes |
 | [HTTP(S) request inspection](/docs/debugging-profiling#network-inspection) | Yes | Yes | Yes | Yes | No | No |
 | [Performance samples (frames, memory, CPU profiles)](/docs/debugging-profiling#performance-snapshots) | Yes | Frames, memory, and CPU profiles; memory-snapshot artifact reports unavailable | Yes | Yes | Process RSS memory sample only; frames, memory-snapshot artifacts, CPU profiles, and native captures report unavailable | Process RSS memory sample only; frames, memory-snapshot artifacts, CPU profiles, and native captures report unavailable |
@@ -212,6 +213,7 @@ What a **Yes** does not claim:
 | Capability and reference | Android TV emulator | Android TV / Fire OS device | tvOS Simulator | tvOS device | Vega OS (VVD) |
 | --- | --- | --- | --- | --- | --- |
 | [Screen recording](/docs/commands#media-and-logs) | Yes | Yes | Yes | Yes | No |
+| [Live screen stream](/docs/commands#live-screen-stream) | No | No | No | No | No |
 | [App logs](/docs/debugging-profiling#logs) | Yes | Yes | Yes | Yes | No |
 | [HTTP(S) request inspection](/docs/debugging-profiling#network-inspection) | Yes | Yes | Yes | Yes | No |
 | [Performance samples (frames, memory, CPU profiles)](/docs/debugging-profiling#performance-snapshots) | Yes | Yes | Yes | Yes | No |
@@ -222,6 +224,7 @@ What a **Yes** does not claim:
 | Capability and reference | macOS desktop | macOS app | Linux desktop | Web browser |
 | --- | --- | --- | --- | --- |
 | [Screen recording](/docs/commands#media-and-logs) | Yes | Yes | No | Yes |
+| [Live screen stream](/docs/commands#live-screen-stream) | No | No | No | No |
 | [App logs](/docs/debugging-profiling#logs) | Yes | Yes | No | No |
 | [HTTP(S) request inspection](/docs/debugging-profiling#network-inspection) | Yes | Yes | No | Yes |
 | [Performance samples (frames, memory, CPU profiles)](/docs/debugging-profiling#performance-snapshots) | Yes | Yes | No | No |
@@ -232,6 +235,7 @@ What a **Yes** does not claim:
 | Capability and reference | BrowserStack Android / TestMu AI Android | BrowserStack iOS / TestMu AI iOS | AWS Device Farm Android | AWS Device Farm iOS | Limrun iOS | Limrun Android | Revyl iOS | Revyl Android |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Screen recording](/docs/commands#media-and-logs) | No | No | No | No | Yes | Yes | No | No |
+| [Live screen stream](/docs/commands#live-screen-stream) | No | No | No | No | No | No | No | No |
 | [App logs](/docs/debugging-profiling#logs) | No | No | No | No | Yes | Yes | No | No |
 | [HTTP(S) request inspection](/docs/debugging-profiling#network-inspection) | No | No | No | No | Yes | Yes | No | No |
 | [Performance samples (frames, memory, CPU profiles)](/docs/debugging-profiling#performance-snapshots) | No | No | No | No | No | Frame and memory samples and HPROF heap snapshots; native captures and CPU profiles are unavailable | No | No |
@@ -240,6 +244,7 @@ What a **Yes** does not claim:
 What a **Yes** does not claim:
 
 - **Screen recording**: A cabled iPhone or iPad records its USB screen-capture source near 60 fps when the app that runs the daemon has macOS camera access and its capture source appears. agent-device learns the source of a device on a recording when every other Apple device and capture source with the device name is learned for another device; later recordings of that device open the learned source while it has the device name, and otherwise match by name; only a newer exact match replaces what was learned. It falls back to runner screenshots before its first frame otherwise: no audio, the screen must be awake and unlocked, and frames are dropped while the screen is turned away from the orientation it started in. Otherwise an iOS physical device records runner screenshots, not a native video stream: no audio, and dropped frames are expected. An Android clip covers 180 seconds, and a longer recording arrives as chunks.
+- **Live screen stream**: Only a physical iPhone or iPad on a USB cable of the daemon Mac streams, through the daemon HTTP listener; every other target refuses. The stream is H.264, scaled to a long edge of 1280 at up to 30 fps, video only. One capture per device is shared by every viewer and takes no device claim.
 - **HTTP(S) request inspection**: Local native app sessions inspect the HTTP(S) entries present in the session app log; traffic absent from those logs is not captured. The three WebDriver provider clouds refuse a live dump: their traffic is on the provider side, and TestMu AI can return provider network-log artifacts after the session ends. Managed web sessions inspect the browser request history.
 - **Audio probe**: A simulator, emulator, or macOS desktop session samples host system audio, which works on a macOS agent host and needs Screen Recording permission there.
 

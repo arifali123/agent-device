@@ -65,6 +65,7 @@ function runtimeFacts(
       screenRecordingStart: unavailable,
       screenRecordingReattach: unavailable,
       screenRecordingCleanup: unavailable,
+      prepareScreenStream: unavailable,
       ensureReady: appsAvailable,
       bootTarget: unavailable,
       bootTargetHeadless: unavailable,

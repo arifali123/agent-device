@@ -370,6 +370,12 @@ function summarizeProviderScenarioFlagExclusions() {
       ],
     },
     {
+      // The URL names the daemon's own HTTP route; no provider-backed flow streams a device.
+      name: 'stream route URL',
+      owner: 'CLI stream command unit tests',
+      keys: ['url'],
+    },
+    {
       name: 'daemon lifecycle control',
       owner: 'daemon CLI lifecycle tests',
       keys: ['clean'],

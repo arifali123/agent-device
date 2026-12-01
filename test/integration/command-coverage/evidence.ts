@@ -103,6 +103,12 @@ export const ANDROID_VIEWPORT_RUNTIME_CONTRACT_EVIDENCE: AndroidContractEvidence
     [C.viewport],
     'rejects an unavailable exact-owner fact before binding',
   );
+export const ANDROID_STREAM_FACT_CONTRACT_EVIDENCE: AndroidContractEvidence =
+  defineAndroidContractEvidence(
+    'packages/contracts/src/device-stream.test.ts',
+    [C.stream],
+    'refuses %s with a typed unsupported reason',
+  );
 export const ANDROID_AUDIO_CONTRACT_EVIDENCE: AndroidContractEvidence =
   defineAndroidContractEvidence(
     'packages/daemon/src/sessions/session-observability/internal/__tests__/session-audio.test.ts',

@@ -2383,6 +2383,36 @@ Exact behavior: `agent-device help record`.
 - On a remote daemon, a recording whose leased session ends stays downloadable by the tenant for a short time through `GET /artifacts`.
 - `record contact-sheet` turns an exported MP4 into one PNG grid of the frames where the screen changed, each labeled with its time. It needs no session and runs on macOS hosts only. A short-lived screen between samples can be missing.
 
+### Live screen stream
+
+<!-- generated:command stream -->
+
+Stream a cabled iPhone or iPad screen live as H.264.
+
+```bash
+agent-device stream [--url]
+```
+
+| Option | What it does |
+| --- | --- |
+| `--url` | Stream: print the stream URL on the daemon and exit; connect with the daemon token |
+
+Supported targets: [Live screen stream](/docs/capabilities#evidence-and-diagnostics).
+
+Exact behavior: `agent-device help stream`.
+
+<!-- /generated -->
+
+- `stream` watches a physical iPhone or iPad on a USB cable of the daemon's Mac. It writes the stream to stdout until you interrupt it or the device goes away: `agent-device stream --udid <id> > out.records`. Select the device with `--udid <id>` or `--device <name>`, as for other commands.
+- `stream --url` prints the stream URL and exits, for another program that connects with its own token: `GET /streams/<deviceId>.avcc` on the daemon HTTP listener, with `Authorization: Bearer <token>` or `x-agent-device-token`. The local daemon opens that listener only with `AGENT_DEVICE_DAEMON_SERVER_MODE=dual` or `http`; otherwise `stream` fails with `daemon_endpoint_unavailable`.
+- The body is `application/octet-stream`: records of a big-endian u32 length that counts the tag and the payload, a u8 tag, and the payload. Tag 8 is the format, `{"width":590,"height":1280,"orientation":"portrait"}` as UTF-8 JSON, and comes before every description. Tag 1 is the `avcC` description, 2 an IDR keyframe, 3 a delta frame. Frames are AVCC, not Annex B. Skip any other tag. A rotation sends a format record, a description, and a keyframe at the new size.
+- The stream is scaled to a long edge of 1280, at up to 30 fps and 2.5 Mbps, video only.
+- The daemon runs one capture per device and shares it with every viewer. A viewer that joins receives the current format and description, the latest keyframe, and the frames since it, so it decodes at once. A viewer that falls about 3 s behind loses frames up to the next keyframe, and never slows the capture or the other viewers.
+- The capture stops 10 s after its last viewer leaves, so a viewer that reconnects in that time skips the start delay. When the device is unplugged or the capture ends, every viewer's response ends.
+- Watching takes no device claim or lease: agent commands keep the device, and `record start` runs its own capture next to the stream.
+- `devices --json` reports `usbStreamAvailable` for every Apple device: `true` when the device can stream now.
+- A remote tenant can watch only a device in one of its active leases (`stream_device_not_leased`). A simulator or another target refuses with `unsupported-device-kind` or `unsupported-platform-leaf`, and a device that is not on the cable with `stream_device_not_on_usb_cable`. A capture that fails before its first frame answers with the `ios_usb_capture_*` reason that `record start` reports as `recorderFallbackReason`.
+
 **Session app logs:** See [Debugging and profiling](/docs/debugging-profiling#logs) for the clean-repro and grep workflow.
 
 <!-- generated:command logs -->

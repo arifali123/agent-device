@@ -64,7 +64,7 @@ const captureClosedAt = new Map<string, number>();
 /** Why the USB screen-capture recorder of a physical iOS device fails to start without a runner fallback. */
 const IOS_USB_CAPTURE_REASONS = {
   // This user cannot use the file at the start lock path, which every user on this Mac shares.
-  startLockUnusable: { reason: 'ios_usb_capture_start_lock_unusable' },
+  startLockUnusable: { reason: 'ios_usb_capture_start_lock_unusable', commands: ['stream'] },
 } as const satisfies ReasonTable<'record'>;
 
 type ExitMeaning = Readonly<{ message: string }> &

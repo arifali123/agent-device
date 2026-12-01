@@ -54,6 +54,10 @@ test('recovery cleans a recording through its exact runtime owner', async () => 
         screenRecordingStart: unavailable,
         screenRecordingReattach: { available: true as const },
         screenRecordingCleanup: { available: true as const },
+        prepareScreenStream: {
+          available: false as const,
+          reason: 'owner-capability-missing' as const,
+        },
         ensureReady: unavailable,
         bootTarget: unavailable,
         bootTargetHeadless: unavailable,

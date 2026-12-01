@@ -123,6 +123,7 @@ function makeRecordingGateway(firstStartBlocked: Promise<void>) {
         screenRecordingStart: { available: true },
         screenRecordingReattach: { available: true },
         screenRecordingCleanup: { available: true },
+        prepareScreenStream: { available: false, reason: 'owner-capability-missing' },
         ensureReady: unavailable,
         bootTarget: unavailable,
         bootTargetHeadless: unavailable,

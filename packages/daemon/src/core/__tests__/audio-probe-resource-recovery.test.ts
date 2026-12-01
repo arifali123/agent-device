@@ -106,6 +106,7 @@ test('recovery never finalizes a running checkpoint from a dead helper as comple
         screenRecordingStart: unavailable,
         screenRecordingReattach: unavailable,
         screenRecordingCleanup: unavailable,
+        prepareScreenStream: unavailable,
         ensureReady: unavailable,
         bootTarget: unavailable,
         bootTargetHeadless: unavailable,

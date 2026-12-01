@@ -103,6 +103,7 @@ test('doctor preserves the legacy unsupported HarmonyOS target-app check', async
       screenRecordingStart: unavailable,
       screenRecordingReattach: unavailable,
       screenRecordingCleanup: unavailable,
+      prepareScreenStream: unavailable,
       ensureReady: available,
       bootTarget: unavailable,
       bootTargetHeadless: unavailable,

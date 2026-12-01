@@ -316,6 +316,13 @@ export const MATRIX_SECTIONS: readonly MatrixSection[] = [
         note: 'A cabled iPhone or iPad records its USB screen-capture source near 60 fps when the app that runs the daemon has macOS camera access and its capture source appears. agent-device learns the source of a device on a recording when every other Apple device and capture source with the device name is learned for another device; later recordings of that device open the learned source while it has the device name, and otherwise match by name; only a newer exact match replaces what was learned. It falls back to runner screenshots before its first frame otherwise: no audio, the screen must be awake and unlocked, and frames are dropped while the screen is turned away from the orientation it started in. Otherwise an iOS physical device records runner screenshots, not a native video stream: no audio, and dropped frames are expected. An Android clip covers 180 seconds, and a longer recording arrives as chunks.',
       },
       {
+        id: 'stream',
+        label: 'Live screen stream',
+        commands: ['stream'],
+        link: docs('commands', 'live-screen-stream'),
+        note: 'Only a physical iPhone or iPad on a USB cable of the daemon Mac streams, through the daemon HTTP listener; every other target refuses. The stream is H.264, scaled to a long edge of 1280 at up to 30 fps, video only. One capture per device is shared by every viewer and takes no device claim.',
+      },
+      {
         id: 'logs',
         label: 'App logs',
         commands: ['logs'],

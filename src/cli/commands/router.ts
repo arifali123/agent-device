@@ -23,6 +23,7 @@ const dedicatedCliCommandHandlerLoaders = {
   screenshot: async () => (await import('./screenshot.ts')).screenshotCommand,
   diff: async () => (await import('./screenshot.ts')).diffCommand,
   record: async () => (await import('./recording.ts')).recordingCommand,
+  stream: async () => (await import('./stream.ts')).streamCommand,
 } satisfies ClientCommandHandlerMap;
 
 export async function tryRunClientBackedCommand(params: {

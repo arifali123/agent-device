@@ -50,9 +50,12 @@ import { createAppleAppLogRuntime } from './logs/runtime.ts';
 import { dumpAppleNetworkTraffic } from './network/runtime.ts';
 import {
   appleScreenRecordingFacts,
+  appleScreenStreamFacts,
   createAppleScreenRecordingOperations,
+  createAppleScreenStreamOperations,
 } from './recording/runtime.ts';
 import type { EnsureReadyInput } from '@agent-device/contracts/device-readiness-runtime';
+import type { ScreenStreamRuntimeOperations } from '@agent-device/contracts/device-stream';
 import { ensureAppleReady } from './readiness/runtime.ts';
 import { bindAppleApplicationLifecycle } from './lifecycle.ts';
 import {
@@ -216,6 +219,7 @@ export function createApplePlatformRuntime(host: PlatformRuntimeHost): PlatformR
         screenRecordingStart: recordingFacts,
         screenRecordingReattach: recordingFacts,
         screenRecordingCleanup: recordingFacts,
+        prepareScreenStream: appleScreenStreamFacts(device, recordingFacts),
         ...appleRunnerInteractionFacts(device),
         ...screenshotRuntimeOperationFacts({ capture: appleScreenshotFact(device) }),
         ...viewportRuntimeOperationFacts({ setViewport: viewportUnavailable }),
@@ -272,6 +276,11 @@ export function createApplePlatformRuntime(host: PlatformRuntimeHost): PlatformR
           },
         }),
       );
+      // Typed on its own for the same union-budget reason as `appStateOperations`.
+      const streamOperations: Partial<ScreenStreamRuntimeOperations> = whenAdmitted(
+        facts.operations.prepareScreenStream,
+        () => createAppleScreenStreamOperations({ host, device: request.device }),
+      );
       const operations: DeviceBinding<PlatformRuntimeOperations>['operations'] = {
         ...nativeAuditOperations,
         ...appStateOperations,
@@ -292,6 +301,7 @@ export function createApplePlatformRuntime(host: PlatformRuntimeHost): PlatformR
             signal: request.scope.signal,
           }),
         ),
+        ...streamOperations,
         ...whenAdmitted(facts.operations.audioProbeStart, () =>
           createHostAudioProbeCaptureOperations({
             host: host.audioProbe.hostCapture,

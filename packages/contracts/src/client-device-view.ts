@@ -35,6 +35,11 @@ export type AgentDeviceDevice = {
     session: string;
     workspace: string;
   };
+  /**
+   * Apple devices only: whether `stream` can watch the device now, because it is a physical iPhone
+   * or iPad on a USB cable of the daemon's Mac.
+   */
+  usbStreamAvailable?: boolean;
   ios?: {
     udid: string;
   };
@@ -47,6 +52,29 @@ export type AgentDeviceDevice = {
   vega?: {
     serial: string;
   };
+};
+
+/** The live stream of one device, on the daemon that resolved it. */
+export type AgentDeviceStreamTarget = {
+  platform: PublicPlatform;
+  /** The device name. */
+  device: string;
+  id: string;
+  /**
+   * `GET` on this URL streams the device. It takes the daemon token, as `Authorization: Bearer` or
+   * `x-agent-device-token`. The body is length-prefixed records: a big-endian u32 that counts the
+   * tag and the payload, a u8 tag (8 format JSON, 1 `avcC` description, 2 keyframe, 3 delta frame;
+   * skip any other), and the payload.
+   */
+  url: string;
+};
+
+/** An open live stream: the target, and the records as the daemon sends them. */
+export type AgentDeviceStream = AgentDeviceStreamTarget & {
+  /** The response body in chunks that need not end on a record. Ends when the stream ends. */
+  body: AsyncIterable<Uint8Array>;
+  /** Detaches this viewer. The capture keeps running for other viewers. */
+  close(): void;
 };
 
 export type AgentDeviceCapabilitiesResult = {

@@ -31,10 +31,15 @@ export function daemonPlatformServicesFixture(
     resolveRequestedOpenSurface: resolveRequestedOpenSurfaceFixture,
     validateOpenRelaunchTarget: validateOpenRelaunchTargetFixture,
     resolveSessionAppBundleIdForTarget: resolveSessionAppBundleIdForTargetFixture,
+    usbStreamableDevices: usbStreamableDevicesFixture,
     ...overrides,
   });
 }
 
+/** The canned cable answer: no device can stream. */
+const usbStreamableDevicesFixture = vi.fn(
+  async (_devices: readonly DeviceInfo[]): Promise<ReadonlySet<string>> => new Set<string>(),
+);
 /** The canned runner-session observation: no live runner on any device. */
 const observeRunnerSessionFixture = vi.fn(async (_deviceId: string) => undefined);
 /** The canned foreground answer: nothing observable to name a sole foreground app. */

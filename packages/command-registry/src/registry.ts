@@ -32,6 +32,7 @@ import { inventoryUse } from '@agent-device/contracts/platform-module';
 import {
   appStateRuntimeUses,
   appsRuntimeUse,
+  screenStreamRuntimeUse,
   findRuntimeIntent,
   findRuntimePlanUses,
   resolveSelectorCaptureRuntimePlan,
@@ -372,6 +373,30 @@ export const RAW_COMMAND_DESCRIPTORS = [
     platformExecution: { kind: 'device-runtime', uses: [appsRuntimeUse] as const },
     timeoutPolicy: DEFAULT_TIMEOUT_POLICY,
     batchable: true,
+    compositeResource: 'none',
+  },
+  {
+    name: 'stream',
+    // Watching a screen is passive: it takes no device claim, so agent commands keep the device.
+    deviceClaimPolicy: 'observe',
+    ...(ownerFilesEnabled
+      ? { ownerFiles: ['packages/command-surface/src/management/stream.ts'] as const }
+      : {}),
+    catalog: { group: 'public' },
+    frameworkTier: 'extended',
+    recordsSessionAction: false,
+    // The CLI writes the binary stream itself, so the command is not a tool or a batch step.
+    mcpExposed: false,
+    daemon: {
+      route: 'session',
+      refFrameEffect: 'preserve',
+      sessionKind: 'inventory',
+      lockPolicySelectorOverride: true,
+      preferExplicitDeviceOverExistingSession: true,
+    },
+    platformExecution: { kind: 'device-runtime', uses: [screenStreamRuntimeUse] as const },
+    timeoutPolicy: DEFAULT_TIMEOUT_POLICY,
+    batchable: false,
     compositeResource: 'none',
   },
   {

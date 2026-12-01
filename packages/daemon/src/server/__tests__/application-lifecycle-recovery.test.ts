@@ -79,6 +79,7 @@ function lifecycleFacts(
       screenRecordingStart: unavailable,
       screenRecordingReattach: unavailable,
       screenRecordingCleanup: unavailable,
+      prepareScreenStream: unavailable,
       ensureReady: unavailable,
       bootTarget: unavailable,
       bootTargetHeadless: unavailable,

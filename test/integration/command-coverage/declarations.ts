@@ -24,6 +24,7 @@ import {
   ANDROID_SHAKE_RUNTIME_CONTRACT_EVIDENCE,
   ANDROID_TELEPHONY_RUNTIME_CONTRACT_EVIDENCE,
   ANDROID_TV_REMOTE_RUNTIME_CONTRACT_EVIDENCE,
+  ANDROID_STREAM_FACT_CONTRACT_EVIDENCE,
   ANDROID_UNINSTALL_CONTRACT_EVIDENCE,
   ANDROID_VIEWPORT_RUNTIME_CONTRACT_EVIDENCE,
   APPLE_ACTION_BUTTON_FACT_EVIDENCE,
@@ -184,6 +185,37 @@ const COMMAND_COVERAGE_DECLARATIONS = {
       LINUX_RUNTIME_EVIDENCE.path,
       LINUX_RUNTIME_EVIDENCE.test,
       'Linux runtime facts explicitly report native app inventory unavailable',
+    ),
+  },
+  [C.stream]: {
+    androidEmulator: androidEmulator.contract(
+      ANDROID_STREAM_FACT_CONTRACT_EVIDENCE,
+      'the shared stream fact refuses an Android emulator before any capture starts',
+    ),
+    iosSimulator: iosSimulator.contract(
+      'packages/contracts/src/device-stream.test.ts',
+      'refuses %s with a typed unsupported reason',
+      'the shared stream fact refuses an iOS simulator: only a cabled physical iPhone or iPad streams',
+    ),
+    macos: macos.contract(
+      'packages/contracts/src/device-stream.test.ts',
+      'refuses %s with a typed unsupported reason',
+      'the shared stream fact refuses the macOS host',
+    ),
+    tvos: tvos.contract(
+      'packages/contracts/src/device-stream.test.ts',
+      'refuses %s with a typed unsupported reason',
+      'the shared stream fact refuses a tvOS simulator',
+    ),
+    web: web.contract(
+      'packages/contracts/src/device-stream.test.ts',
+      'refuses %s with a typed unsupported reason',
+      'the shared stream fact refuses a web target',
+    ),
+    linux: linux.contract(
+      'packages/contracts/src/device-stream.test.ts',
+      'refuses %s with a typed unsupported reason',
+      'the shared stream fact refuses a Linux desktop',
     ),
   },
   [C.boot]: {

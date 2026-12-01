@@ -473,4 +473,14 @@ export const ACTION_FLAG_DEFINITIONS: readonly FlagDefinition[] = [
     projectConfig: false,
     recorded: true,
   },
+  {
+    key: 'url',
+    names: ['--url'],
+    type: 'boolean',
+    usageLabel: '--url',
+    usageDescription:
+      'Stream: print the stream URL on the daemon and exit; connect with the daemon token',
+    projectConfig: false,
+    recorded: false,
+  },
 ];

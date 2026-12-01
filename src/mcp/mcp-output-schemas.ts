@@ -15,6 +15,7 @@ const MCP_COLLECTION_OUTPUT_SCHEMAS = {
             kind: { type: 'string', enum: DEVICE_KINDS },
             id: { type: 'string' },
             name: { type: 'string' },
+            usbStreamAvailable: { type: 'boolean' },
           },
           required: ['platform', 'target', 'kind', 'id', 'name'],
         },
