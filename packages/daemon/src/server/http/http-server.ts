@@ -53,6 +53,8 @@ import {
 import { tryHandleDownloadableArtifactHttpRoute } from '../downloadable-artifact-http.ts';
 import { tryHandleRequestDiagnosticsHttpRoute } from '../request-diagnostics-http.ts';
 import { tryHandleHostAdminHttpRoute } from '../host-lease-http.ts';
+import { tryHandleDeviceStreamHttpRoute } from '../device-stream-http.ts';
+import type { DeviceStreamService } from '../../resources/device-stream/device-stream-service.ts';
 import type { LeaseRegistry } from '../../resources/lease-registry.ts';
 import {
   authorizeAuxiliaryHttpRequest,
@@ -125,6 +127,11 @@ export async function createDaemonHttpServer(options: {
    * still refuses the call.
    */
   onUnownedRequestFailure?: (failure: NormalizedError) => void;
+  /**
+   * The live device streams behind `GET /streams/<deviceId>.avcc`. Omitted by a daemon that cannot
+   * stream; the route then does not exist.
+   */
+  deviceStreams?: DeviceStreamService;
 }): Promise<http.Server> {
   const publicOrigin =
     options.publicOrigin === undefined
@@ -215,6 +222,26 @@ export async function createDaemonHttpServer(options: {
             authHook,
             expectedToken: token,
             daemonRequest: request.daemonRequest,
+          }),
+      })
+    ) {
+      return;
+    }
+
+    if (
+      options.deviceStreams &&
+      tryHandleDeviceStreamHttpRoute({
+        req,
+        res,
+        streams: options.deviceStreams,
+        authorize: async (request) =>
+          await authorizeAuxiliaryHttpRequest({
+            req: request.req,
+            res: request.res,
+            authHook,
+            expectedToken: token,
+            daemonRequest: request.daemonRequest,
+            signal: request.signal,
           }),
       })
     ) {

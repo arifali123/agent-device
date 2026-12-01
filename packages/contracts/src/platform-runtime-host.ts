@@ -42,6 +42,8 @@ export type OwnedProcessRecord = ManagedProcessIdentity &
 
 export type OwnedProcessRecordScope =
   | Readonly<{ kind: 'daemon' }>
+  /** The live stream helpers of the daemon. Their own file, so another daemon-scope writer keeps them. */
+  | Readonly<{ kind: 'device-streams' }>
   | Readonly<{ kind: 'session'; sessionId: string }>;
 
 /** Host-owned persistence seam for process records; platform code never owns the file format. */

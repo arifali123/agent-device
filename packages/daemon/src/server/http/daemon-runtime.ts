@@ -27,7 +27,14 @@ import {
   loadDaemonPolicy,
   type DaemonPolicy,
 } from '@agent-device/daemon-contracts/daemon-policy-file';
-import { assertDaemonPolicyAllowsCapability } from '../../core/daemon-policy.ts';
+import {
+  assertDaemonPolicyAllowsCapability,
+  restrictDeviceInventoryToDaemonPolicy,
+} from '../../core/daemon-policy.ts';
+import {
+  createDeviceStreamService,
+  DEVICE_STREAM_PROCESS_PURPOSE,
+} from '../../resources/device-stream/device-stream-service.ts';
 import { installInteractorResolution } from '../../core/interactor-resolution.ts';
 import { RUNTIME_GATEWAY_REASONS } from '../../core/runtime-admission.ts';
 import { LeaseRegistry } from '../../resources/lease-registry.ts';
@@ -354,6 +361,21 @@ async function startDaemonRuntimeOnHost(
     ...deps.requestRouter,
   });
 
+  // The live device streams. Watching takes no session, claim or lease, so nothing above owns them.
+  const deviceStreams = deps.iosUsbCaptureStreamHost
+    ? createDeviceStreamService({
+        host: deps.iosUsbCaptureStreamHost,
+        deviceInventoryGateways: daemonPolicy
+          ? restrictDeviceInventoryToDaemonPolicy(
+              deps.requestRouter.deviceInventoryGateways,
+              daemonPolicy,
+            )
+          : deps.requestRouter.deviceInventoryGateways,
+        leaseRegistry,
+        ownedProcessRecords: deps.ownedProcessRecords,
+      })
+    : undefined;
+
   let stopMetadataLossWatch: () => void = () => {};
 
   const emitFatalDiagnostic = async (error: unknown): Promise<void> => {
@@ -484,7 +506,8 @@ async function startDaemonRuntimeOnHost(
   const ownership = options.ownership ?? 'detached';
   const idleReap = createDaemonIdleReap({
     sessionStore,
-    getInFlightRequestCount: () => inFlightRequests.size,
+    // A stream viewer is a request that lasts as long as the viewer watches.
+    getInFlightRequestCount: () => inFlightRequests.size + (deviceStreams?.viewerCount() ?? 0),
     hasRetainedLeases: () => leaseRegistry.hasRetainedLeases(),
     onIdleReap: () => {
       void close();
@@ -621,7 +644,11 @@ async function startDaemonRuntimeOnHost(
   });
   await reapOwnedProcessRecordsAtStartup(deps.ownedProcessRecords, {
     openWebSessionNames: openWebSessionNames(sessionStore),
-    purposes: ['simctl-screen-recording', 'ios-usb-capture-recording'],
+    purposes: [
+      'simctl-screen-recording',
+      'ios-usb-capture-recording',
+      DEVICE_STREAM_PROCESS_PURPOSE,
+    ],
     termTimeoutMs: DAEMON_RECORDING_REAP_TERM_TIMEOUT_MS,
   });
   await deps.cleanupManagedWebOrphans({
@@ -666,6 +693,7 @@ async function startDaemonRuntimeOnHost(
       },
       // #1801: the same record `DaemonError.logPath` names, addressed by its
       // locator so a remote caller can fetch what it cannot read by path.
+      ...(deviceStreams ? { deviceStreams } : {}),
       resolveRequestDiagnosticsPath: daemonPolicy?.requiredLeaseBackend
         ? undefined
         : (ref) =>
@@ -750,11 +778,14 @@ async function startDaemonRuntimeOnHost(
     leaseSessionEnd.cancel();
     clearInterval(leaseExpirySweep);
     stopMetadataLossWatch();
+    // Stopping the streams ends their responses, so the listener close below does not wait on them.
+    const streamsStopped = deviceStreams?.stopAll() ?? Promise.resolve();
     // Cancellation and the listener close run together: a connection held by a request that ignores
     // cancellation is force-closed at the same budget the drain gives it.
     const serversClosed = closeDaemonServers(servers, requestDrainTimeoutMs);
     if (closeOptions.cause) await emitFatalDiagnostic(closeOptions.cause);
     const requests = await drainInFlightRequests();
+    await streamsStopped;
     await serversClosed;
     await leaseSessionEnd.drain();
     // Hand healthy runners off before durable session teardown. The lifecycle gateway later

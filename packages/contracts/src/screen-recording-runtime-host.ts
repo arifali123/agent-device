@@ -107,6 +107,12 @@ export type IosUsbCaptureStream = Readonly<{
   onFormat(listener: (format: IosUsbCaptureStreamFormat) => void): () => void;
   /** Settles when the helper exits; `stderr` holds the end of its stderr. */
   wait: Promise<HostCommandResult>;
+  /**
+   * The helper's process identity, read once its first record is on stdout. A daemon records it, so
+   * the startup reaper stops a helper that a crashed daemon left behind. Empty when the host could
+   * not read the identity.
+   */
+  markers: readonly ManagedProcessIdentity[];
   /** Stops the helper with SIGTERM, and with SIGKILL when it does not exit in time. */
   stop(): Promise<void>;
 }>;
@@ -115,6 +121,20 @@ export type IosUsbCaptureStream = Readonly<{
 export type IosUsbCaptureStreamStart =
   | Readonly<{ status: 'streaming'; stream: IosUsbCaptureStream }>
   | Extract<IosUsbCaptureStart, { status: 'unavailable' }>;
+
+/**
+ * The live USB capture stream of a cabled iPhone or iPad, as the daemon's stream route uses it. The
+ * process root composes it from the Apple screen-recording host.
+ */
+export type IosUsbCaptureStreamHost = Readonly<{
+  /**
+   * The ids of the devices that can stream now: physical iPhones and iPads on a USB cable of this
+   * Mac, whose recording transports are this host's own. It opens no capture source.
+   */
+  streamable(devices: readonly DeviceInfo[]): Promise<ReadonlySet<string>>;
+  /** Starts a stream with the helper's default limits. See `startUsbCaptureStream`. */
+  start(device: DeviceInfo, signal?: AbortSignal): Promise<IosUsbCaptureStreamStart>;
+}>;
 
 export type AppleScreenRecordingClockAnchor = Readonly<{
   wallClockAtMs: number;

@@ -4,6 +4,7 @@ import type {
   ProviderExpiredLeaseRecovery,
 } from '@agent-device/contracts/device';
 import type { HostDiagnostics } from '@agent-device/contracts/host-diagnostics';
+import type { IosUsbCaptureStreamHost } from '@agent-device/contracts/screen-recording-runtime-host';
 import type {
   PluginCleanupOutcome,
   PluginInventoryEntry,
@@ -60,6 +61,11 @@ export type DaemonRuntimeDeps = Readonly<{
   platformResourceCleanup: RequestRouterDeps['platformResourceCleanup'];
   /** The owner-scoped gateway factory the startup claim reconciliation composes. */
   claimRecoveryGateway: ClaimRecoveryGatewayFactory;
+  /**
+   * The live USB capture stream of a cabled iPhone or iPad, behind `GET /streams/<deviceId>.avcc`.
+   * Omitted where the host cannot stream; the route then does not exist.
+   */
+  iosUsbCaptureStreamHost?: IosUsbCaptureStreamHost;
   /**
    * The root-composed half of `createRequestHandler`'s inputs; the server adds the rest.
    * Optionality mirrors `RequestRouterDeps`. Facts the server also reads outside any request —
