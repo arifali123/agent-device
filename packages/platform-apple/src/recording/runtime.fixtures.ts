@@ -115,6 +115,9 @@ export function appleRecordingHost(
       startUsbCapture: async () => {
         throw new Error('unused');
       },
+      startUsbCaptureStream: async () => {
+        throw new Error('unused');
+      },
       inspectProcess: async () => 'owned-alive' as const,
       terminateProcess: async () => 'terminated' as const,
       inspectRunner: async () => 'owned-alive' as const,

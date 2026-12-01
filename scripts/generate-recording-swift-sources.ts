@@ -44,9 +44,11 @@ export const RECORDING_FRAMES_SOURCES: readonly EmbeddedSwiftSource[] = [
   RECORDING_EXPORT_SUPPORT,
 ];
 
-/** The physical iOS device recorder over USB screen capture: one self-contained file. */
+/** The physical iOS device recorder and streamer over USB screen capture: its main file first, then the stream support. */
 export const IOS_USB_CAPTURE_SOURCES: readonly EmbeddedSwiftSource[] = [
   { fileName: 'ios-usb-capture.swift', text: ${read('ios-usb-capture.swift')} },
+  { fileName: 'UsbCaptureStreamRecords.swift', text: ${read('UsbCaptureStreamRecords.swift')} },
+  { fileName: 'UsbCaptureStreamEncoder.swift', text: ${read('UsbCaptureStreamEncoder.swift')} },
 ];
 `,
 );

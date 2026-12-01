@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import type { Readable } from 'node:stream';
-import { execFailureDetails, type ExecBackgroundResult } from '@agent-device/host-kit/command';
+import {
+  execFailureDetails,
+  type ExecBackgroundResult,
+  type ExecResult,
+} from '@agent-device/host-kit/command';
 import { settleWithin } from '@agent-device/host-kit/settle-within';
 import { AppError, type ReasonTable } from '@agent-device/kernel/errors';
 import type { DeviceInfo } from '@agent-device/kernel/device';
@@ -10,6 +14,9 @@ import {
   type ApplePhysicalDeviceRecorder,
   type IosUsbCaptureFallbackReason,
   type IosUsbCaptureStart,
+  type IosUsbCaptureStreamFormat,
+  type IosUsbCaptureStreamLimits,
+  type IosUsbCaptureStreamStart,
 } from '@agent-device/contracts/screen-recording-runtime-host';
 import {
   startAppleHostRecorder,
@@ -36,11 +43,16 @@ const START_LOCK_TIMEOUT_MS = DEVICE_TIMEOUT_MS + FIRST_FRAME_TIMEOUT_MS + 5_000
 const READY_TIMEOUT_MS = START_LOCK_TIMEOUT_MS + DEVICE_TIMEOUT_MS + FIRST_FRAME_TIMEOUT_MS + 5_000;
 const COMPILE_TIMEOUT_MS = 180_000;
 const IOREG_TIMEOUT_MS = 5_000;
-// The helper prints the source it opened before its capture session starts, so the line is on stdout
-// long before the first frame makes the recording ready. This only bounds a line that never comes.
+// The helper prints the source it opened before its capture session starts, so the line is on stderr
+// long before the first frame makes the capture ready. This only bounds a line that never comes.
 const SOURCE_UID_REPORT_TIMEOUT_MS = 1_000;
 const SOURCE_UID_LINE = /^capture-source-uid (.+)$/;
-const MAX_STDOUT_SCAN_CHARS = 4_096;
+const MAX_STDERR_SCAN_CHARS = 4_096;
+// A stream helper's stderr is kept for its exit details. Only its end is kept: a long stream prints a
+// status line on every rotation.
+const MAX_STREAM_STDERR_CHARS = 16_384;
+// A helper that does not stop on SIGTERM within this is killed.
+const STREAM_STOP_GRACE_MS = 5_000;
 // After a capture session closes, the device leaves screen-capture mode. A helper that starts within
 // about 4 s of the close never sees the capture source come back in its own process, and exits 3
 // after its device timeout. One that starts 5 s or more after the close finds it. In either case the
@@ -94,6 +106,55 @@ const EXIT_MEANINGS: Readonly<Record<number, ExitMeaning>> = {
 /**
  * Starts the helper and answers once it wrote its first frame. A helper that ends before its first frame
  * for a reason the runner recorder does not share answers `unavailable`, so the runner can record instead.
+ * The capture source is chosen as {@link startUsbCapture} describes.
+ */
+export async function startAppleUsbCaptureRecording(
+  host: HostEnvironment,
+  device: DeviceInfo,
+  outputPath: string,
+  signal?: AbortSignal,
+): Promise<IosUsbCaptureStart> {
+  return await startUsbCapture(host, device, recordingMode(outputPath), signal);
+}
+
+/**
+ * Starts the helper in stream mode and answers once its first record is on stdout. The capture source
+ * is chosen and learned exactly as for a recording, and the same exits answer `unavailable`.
+ */
+export async function startAppleUsbCaptureStream(
+  host: HostEnvironment,
+  device: DeviceInfo,
+  limits: IosUsbCaptureStreamLimits = {},
+  signal?: AbortSignal,
+): Promise<IosUsbCaptureStreamStart> {
+  return await startUsbCapture(host, device, streamingMode(limits), signal);
+}
+
+type UsbCaptureUnavailableStart = Extract<IosUsbCaptureStart, { status: 'unavailable' }>;
+
+/**
+ * What a capture start produces and how it becomes ready: an MP4 recording or a live stream. The
+ * source selection, the start lock and the learned sources are the same for both.
+ */
+type UsbCaptureMode<Started> = Readonly<{
+  /** The helper arguments that choose its sink. */
+  sinkArgs: readonly string[];
+  /** Whether the helper's stdout and stderr are collected into its exit result. */
+  captureOutput: boolean;
+  /**
+   * Launches the helper through `launch` and answers once its first output exists. A helper that exits
+   * first throws {@link usbCaptureStartError} of its exit.
+   */
+  begin(launch: () => Promise<ExecBackgroundResult>, signal?: AbortSignal): Promise<Started>;
+  /** Ends a capture that the start does not keep, and removes what it produced. */
+  discard(started: Started): Promise<void>;
+  /** Settles when the helper exits. */
+  exited(started: Started): Promise<unknown>;
+}>;
+
+/**
+ * Starts the helper in `mode`. Every `unavailable` answer leaves the capture to the runner: for a
+ * recording, the runner records instead.
  *
  * A capture source carries only the device name and a `uniqueID` that macOS assigns once per device
  * per Mac. A device whose source was learned before opens that source while it has the device name,
@@ -103,16 +164,16 @@ const EXIT_MEANINGS: Readonly<Record<number, ExitMeaning>> = {
  * A name match looks only at the sources not learned for another device. It is exact when every other
  * Apple device in the daemon's inventory, cabled or wireless, with that name has a learned source:
  * the one unlearned source with the name is then this device's. Only an exact match keeps the
- * recording and learns its `uniqueID`, unless another device learned that source meanwhile. Otherwise
- * the capture is discarded, and the runner records instead. The inventory read takes about 2 s, so a
- * device with no learned source runs it while the helper starts.
+ * capture and learns its `uniqueID`, unless another device learned that source meanwhile. Otherwise
+ * the capture is discarded, and the start answers `unavailable`. The inventory read takes about 2 s,
+ * so a device with no learned source runs it while the helper starts.
  */
-export async function startAppleUsbCaptureRecording(
+async function startUsbCapture<Started>(
   host: HostEnvironment,
   device: DeviceInfo,
-  outputPath: string,
+  mode: UsbCaptureMode<Started>,
   signal?: AbortSignal,
-): Promise<IosUsbCaptureStart> {
+): Promise<Started | UsbCaptureUnavailableStart> {
   const [learnedUid, otherSources] = await Promise.all([
     recallCaptureSourceUid(device),
     recallOtherDeviceSources(device),
@@ -121,20 +182,20 @@ export async function startAppleUsbCaptureRecording(
   const nameMatchIsExact = () => (exactness ??= namesakesAllLearned(device, otherSources));
   if (learnedUid === undefined) void nameMatchIsExact();
   const helperReport: { reader?: SourceUidReport } = {};
-  // A helper that failed or could not record answers at once: only a recording needs the name check.
+  // A helper that failed or could not capture answers at once: only a capture needs the name check.
   const started = await startUsbCaptureHelper(
     host,
     device,
-    outputPath,
+    mode,
     { learnedUid, excludedUids: [...new Set(otherSources.values())] },
     signal,
     (helper) => {
-      helperReport.reader = readReportedSourceUid(helper.child.stdout);
+      helperReport.reader = readReportedSourceUid(helper.child.stderr);
     },
   );
-  // The reader holds listeners on the helper's stdout until it is stopped.
+  // The reader holds listeners on the helper's stderr until it is stopped.
   const reader = helperReport.reader;
-  if (started.status === 'unavailable') {
+  if (isUnavailable(started)) {
     reader?.stop();
     if (
       learnedUid === undefined ||
@@ -157,7 +218,7 @@ export async function startAppleUsbCaptureRecording(
   // The helper opened the learned source only while it had the device name.
   if (learnedUid !== undefined && uid === learnedUid) return started;
   if (!(await nameMatchIsExact())) {
-    return await discardCapture(started, outputPath, {
+    return await discardCapture(mode, started, {
       reason: IOS_USB_CAPTURE_FALLBACK_REASONS.deviceNameShared.reason,
       message: `Another Apple device of this daemon with no learned USB screen-capture source is also named ${device.name}, or the device inventory could not be read`,
     });
@@ -166,7 +227,7 @@ export async function startAppleUsbCaptureRecording(
   if (uid === undefined) return started;
   const learnedElsewhere = await recallOtherDeviceSources(device);
   if ([...learnedElsewhere.values()].includes(uid)) {
-    return await discardCapture(started, outputPath, {
+    return await discardCapture(mode, started, {
       reason: IOS_USB_CAPTURE_FALLBACK_REASONS.sourceOfAnotherDevice.reason,
       message: `The USB screen-capture source named ${device.name} is learned for another Apple device`,
     });
@@ -191,34 +252,203 @@ async function namesakesAllLearned(
   }
 }
 
-async function discardCapture(
-  started: Extract<IosUsbCaptureStart, { status: 'recording' }>,
-  outputPath: string,
+function isUnavailable<Started>(
+  start: Started | UsbCaptureUnavailableStart,
+): start is UsbCaptureUnavailableStart {
+  return (start as { status?: unknown }).status === 'unavailable';
+}
+
+async function discardCapture<Started>(
+  mode: UsbCaptureMode<Started>,
+  started: Started,
   fallback: Readonly<{ reason: IosUsbCaptureFallbackReason; message: string }>,
-): Promise<IosUsbCaptureStart> {
-  await started.process.terminate();
-  await started.process.wait.catch(() => undefined);
-  fs.rmSync(outputPath, { force: true });
+): Promise<UsbCaptureUnavailableStart> {
+  await mode.discard(started);
   return { status: 'unavailable', ...fallback };
 }
 
-/** A reader of the helper's `capture-source-uid` line. `stop` removes its stdout listeners. */
+/** Records to `outputPath`. The file the helper creates at its first frame is the readiness signal. */
+function recordingMode(
+  outputPath: string,
+): UsbCaptureMode<Extract<IosUsbCaptureStart, { status: 'recording' }>> {
+  return {
+    sinkArgs: ['--output', outputPath],
+    captureOutput: true,
+    begin: async (launch, signal) => ({
+      status: 'recording',
+      process: await startAppleHostRecorder(
+        {
+          label: LABEL,
+          readyTimeoutMs: READY_TIMEOUT_MS,
+          start: launch,
+          startError: usbCaptureStartError,
+        },
+        outputPath,
+        signal,
+      ),
+    }),
+    discard: async ({ process }) => {
+      await process.terminate();
+      await process.wait.catch(() => undefined);
+      fs.rmSync(outputPath, { force: true });
+    },
+    exited: ({ process }) => process.wait,
+  };
+}
+
+/**
+ * Streams on the helper's stdout, which is binary, so neither stream is decoded. The first byte on
+ * stdout is the readiness signal: the helper writes nothing there before its first description.
+ */
+function streamingMode(
+  limits: IosUsbCaptureStreamLimits,
+): UsbCaptureMode<Extract<IosUsbCaptureStreamStart, { status: 'streaming' }>> {
+  const limitArgs = [
+    ['--stream-max-long-edge', limits.maxLongEdge],
+    ['--stream-max-fps', limits.maxFps],
+    ['--stream-bitrate', limits.bitsPerSecond],
+  ] as const;
+  return {
+    sinkArgs: [
+      '--stream',
+      ...limitArgs.flatMap(([flag, value]) => (value === undefined ? [] : [flag, String(value)])),
+    ],
+    captureOutput: false,
+    begin: async (launch, signal) => {
+      const helper = await launch();
+      const { wait, formats } = watchStreamStderr(helper);
+      try {
+        await waitForFirstRecord(helper, wait, signal);
+      } catch (error) {
+        await stopStreamHelper(helper, wait);
+        throw error;
+      }
+      return {
+        status: 'streaming',
+        stream: {
+          records: helper.child.stdout!,
+          format: () => formats.current,
+          onFormat: (listener) => {
+            formats.listeners.add(listener);
+            return () => formats.listeners.delete(listener);
+          },
+          wait,
+          stop: async () => await stopStreamHelper(helper, wait),
+        },
+      };
+    },
+    discard: async ({ stream }) => await stream.stop(),
+    exited: ({ stream }) => stream.wait,
+  };
+}
+
+const STREAM_FORMAT_LINE = /^stream-format (\d+)x(\d+) (portrait|landscape)$/;
+
+type StreamFormats = {
+  current: IosUsbCaptureStreamFormat | undefined;
+  readonly listeners: Set<(format: IosUsbCaptureStreamFormat) => void>;
+};
+
+/**
+ * Reads the stream helper's stderr, which the helper launch does not collect in stream mode: the
+ * `stream-format` lines, and the end of it for the exit result.
+ */
+function watchStreamStderr(helper: ExecBackgroundResult): {
+  wait: Promise<ExecResult>;
+  formats: StreamFormats;
+} {
+  const formats: StreamFormats = { current: undefined, listeners: new Set() };
+  let stderr = '';
+  let pending = '';
+  helper.child.stderr?.on('data', (chunk: Buffer | string) => {
+    const text = String(chunk);
+    stderr = (stderr + text).slice(-MAX_STREAM_STDERR_CHARS);
+    const lines = (pending + text).split('\n');
+    pending = (lines.pop() ?? '').slice(-MAX_STDERR_SCAN_CHARS);
+    for (const line of lines) {
+      const match = STREAM_FORMAT_LINE.exec(line);
+      if (!match) continue;
+      const format: IosUsbCaptureStreamFormat = {
+        width: Number(match[1]),
+        height: Number(match[2]),
+        orientation: match[3] === 'portrait' ? 'portrait' : 'landscape',
+      };
+      formats.current = format;
+      for (const listener of formats.listeners) listener(format);
+    }
+  });
+  return { wait: helper.wait.then((result) => ({ ...result, stderr })), formats };
+}
+
+/**
+ * Settles once stdout holds a byte, without reading it, so the caller receives every record. Throws
+ * the start error of a helper that exits first.
+ */
+async function waitForFirstRecord(
+  helper: ExecBackgroundResult,
+  wait: Promise<ExecResult>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const stdout = helper.child.stdout;
+  if (!stdout) throw new Error(`${LABEL} has no stdout to stream on`);
+  let cleanup = () => {};
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const onReadable = () => {
+        if (stdout.readableLength > 0) resolve();
+      };
+      const onAbort = () => reject(signal?.reason);
+      const timer = setTimeout(
+        () => reject(new Error(`${LABEL} streamed nothing within ${READY_TIMEOUT_MS}ms`)),
+        READY_TIMEOUT_MS,
+      );
+      cleanup = () => {
+        clearTimeout(timer);
+        stdout.off('readable', onReadable);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      stdout.on('readable', onReadable);
+      signal?.addEventListener('abort', onAbort, { once: true });
+      if (signal?.aborted) onAbort();
+      wait.then(
+        (result) => reject(usbCaptureStartError({ kind: 'exited', result })),
+        (error: unknown) => reject(usbCaptureStartError({ kind: 'failed', error })),
+      );
+    });
+  } finally {
+    cleanup();
+  }
+}
+
+async function stopStreamHelper(
+  helper: ExecBackgroundResult,
+  wait: Promise<ExecResult>,
+): Promise<void> {
+  helper.child.kill('SIGTERM');
+  const outcome = await settleWithin(() => wait.catch(() => undefined), STREAM_STOP_GRACE_MS);
+  if (outcome.kind === 'deadline') {
+    helper.child.kill('SIGKILL');
+    await wait.catch(() => undefined);
+  }
+}
+
+/** A reader of the helper's `capture-source-uid` line. `stop` removes its stderr listeners. */
 type SourceUidReport = Readonly<{ uid: Promise<string | undefined>; stop(): void }>;
 
 /**
- * The `uniqueID` in the helper's `capture-source-uid` line, or `undefined` when its stdout ends first,
- * names no valid ID, or the reader is stopped. Only the start of stdout is scanned.
+ * The `uniqueID` in the helper's `capture-source-uid` line, or `undefined` when its stderr ends first,
+ * names no valid ID, or the reader is stopped. Only the start of stderr is scanned.
  */
-function readReportedSourceUid(stdout: Readable | null): SourceUidReport {
-  if (!stdout) return { uid: Promise.resolve(undefined), stop: () => {} };
+function readReportedSourceUid(stderr: Readable | null): SourceUidReport {
+  if (!stderr) return { uid: Promise.resolve(undefined), stop: () => {} };
   let stop = () => {};
   const uid = new Promise<string | undefined>((resolve) => {
     let pending = '';
     let scanned = 0;
     const finish = (found: string | undefined) => {
-      stdout.off('data', onData);
-      stdout.off('end', onEnd);
-      stdout.off('close', onEnd);
+      stderr.off('data', onData);
+      stderr.off('end', onEnd);
+      stderr.off('close', onEnd);
       resolve(found);
     };
     stop = () => finish(undefined);
@@ -234,11 +464,11 @@ function readReportedSourceUid(stdout: Readable | null): SourceUidReport {
           return finish(isCaptureSourceUid(reported) ? reported : undefined);
         }
       }
-      if (scanned > MAX_STDOUT_SCAN_CHARS) finish(undefined);
+      if (scanned > MAX_STDERR_SCAN_CHARS) finish(undefined);
     };
-    stdout.on('data', onData);
-    stdout.once('end', onEnd);
-    stdout.once('close', onEnd);
+    stderr.on('data', onData);
+    stderr.once('end', onEnd);
+    stderr.once('close', onEnd);
   });
   return { uid, stop };
 }
@@ -265,14 +495,14 @@ export async function inventoryNamesakes(
  */
 type SourceMatch = Readonly<{ learnedUid: string | undefined; excludedUids: readonly string[] }>;
 
-async function startUsbCaptureHelper(
+async function startUsbCaptureHelper<Started>(
   host: HostEnvironment,
   device: DeviceInfo,
-  outputPath: string,
+  mode: UsbCaptureMode<Started>,
   match: SourceMatch,
   signal?: AbortSignal,
   onHelperStarted?: (helper: ExecBackgroundResult) => void,
-): Promise<IosUsbCaptureStart> {
+): Promise<Started | UsbCaptureUnavailableStart> {
   const [{ compileSwiftSources, startSwiftHelper }, { IOS_USB_CAPTURE_SOURCES }] =
     await Promise.all([
       import('@agent-device/host-swift/swift-cache'),
@@ -286,44 +516,35 @@ async function startUsbCaptureHelper(
     ...(signal === undefined ? {} : { signal }),
   });
   await waitForCaptureToSettle(device, signal);
-  try {
-    const process = await startAppleHostRecorder(
-      {
-        label: LABEL,
-        readyTimeoutMs: READY_TIMEOUT_MS,
-        start: async () => {
-          const helper = await startSwiftHelper(
-            host,
-            executablePath,
-            [
-              '--device-name',
-              device.name,
-              ...(match.learnedUid === undefined ? [] : ['--device-uid', match.learnedUid]),
-              ...match.excludedUids.flatMap((uid) => ['--exclude-device-uid', uid]),
-              '--output',
-              outputPath,
-              '--start-lock-path',
-              START_LOCK_PATH,
-              '--device-timeout-ms',
-              String(DEVICE_TIMEOUT_MS),
-              '--first-frame-timeout-ms',
-              String(FIRST_FRAME_TIMEOUT_MS),
-              '--start-lock-timeout-ms',
-              String(START_LOCK_TIMEOUT_MS),
-            ],
-            { allowFailure: true },
-          );
-          onHelperStarted?.(helper);
-          return helper;
-        },
-        startError: usbCaptureStartError,
-      },
-      outputPath,
-      signal,
+  const launch = async () => {
+    const helper = await startSwiftHelper(
+      host,
+      executablePath,
+      [
+        '--device-name',
+        device.name,
+        ...(match.learnedUid === undefined ? [] : ['--device-uid', match.learnedUid]),
+        ...match.excludedUids.flatMap((uid) => ['--exclude-device-uid', uid]),
+        ...mode.sinkArgs,
+        '--start-lock-path',
+        START_LOCK_PATH,
+        '--device-timeout-ms',
+        String(DEVICE_TIMEOUT_MS),
+        '--first-frame-timeout-ms',
+        String(FIRST_FRAME_TIMEOUT_MS),
+        '--start-lock-timeout-ms',
+        String(START_LOCK_TIMEOUT_MS),
+      ],
+      { allowFailure: true, captureOutput: mode.captureOutput },
     );
+    onHelperStarted?.(helper);
+    return helper;
+  };
+  try {
+    const started = await mode.begin(launch, signal);
     const closed = () => captureClosedAt.set(device.id, Date.now());
-    process.wait.then(closed, closed);
-    return { status: 'recording', process };
+    mode.exited(started).then(closed, closed);
+    return started;
   } catch (error) {
     if (error instanceof UsbCaptureUnavailable) {
       return { status: 'unavailable', reason: error.reason, message: error.message };
