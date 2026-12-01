@@ -149,6 +149,8 @@ export type CliFlags = CloudProviderProfileFields &
     foreground?: boolean;
     surface?: SessionSurface;
     headless?: boolean;
+    /** `stream`: print the stream route URL instead of streaming. */
+    url?: boolean;
     pick?: BootPickPolicy;
     restart?: boolean;
     noRecord?: boolean;

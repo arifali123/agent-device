@@ -64,7 +64,7 @@ const captureClosedAt = new Map<string, number>();
 /** Why the USB screen-capture recorder of a physical iOS device fails to start without a runner fallback. */
 const IOS_USB_CAPTURE_REASONS = {
   // This user cannot use the file at the start lock path, which every user on this Mac shares.
-  startLockUnusable: { reason: 'ios_usb_capture_start_lock_unusable' },
+  startLockUnusable: { reason: 'ios_usb_capture_start_lock_unusable', commands: ['stream'] },
 } as const satisfies ReasonTable<'record'>;
 
 type ExitMeaning = Readonly<{ message: string }> &
@@ -323,10 +323,14 @@ function streamingMode(
         await stopStreamHelper(helper, wait);
         throw error;
       }
+      const { resolveManagedProcessIdentity } =
+        await import('./platform-runtime-screen-recording-process-host.ts');
+      const marker = await resolveManagedProcessIdentity(helper.child.pid);
       return {
         status: 'streaming',
         stream: {
           records: helper.child.stdout!,
+          markers: marker ? [marker] : [],
           format: () => formats.current,
           onFormat: (listener) => {
             formats.listeners.add(listener);
@@ -580,18 +584,39 @@ export class UsbCaptureUnavailable extends Error {
 export async function selectApplePhysicalDeviceRecorder(
   device: DeviceInfo,
 ): Promise<ApplePhysicalDeviceRecorder> {
-  if (device.kind !== 'device') return 'runner';
-  if (device.appleOs !== 'ios' && device.appleOs !== 'ipados') return 'runner';
-  if (!(await recordingTransportsAreLocal())) return 'runner';
-  return (await isOnUsbCable(device)) ? 'usb-capture' : 'runner';
+  return (await selectUsbCaptureDevices([device])).has(device.id) ? 'usb-capture' : 'runner';
 }
 
 /**
- * Reads the USB devices in the IORegistry. An iPhone or iPad gives its UDID without dashes as its USB
- * serial number. The CoreDevice transport type is not used: it names the transport of the CoreDevice
- * tunnel, which moves to the network for about two seconds each time a USB capture session closes.
+ * The ids of the devices that USB capture can record or stream now: physical iPhones and iPads on a
+ * USB cable of this host, when this host owns both recording transports. One IORegistry read
+ * answers every device.
  */
-async function isOnUsbCable(device: DeviceInfo): Promise<boolean> {
+export async function selectUsbCaptureDevices(
+  devices: readonly DeviceInfo[],
+): Promise<ReadonlySet<string>> {
+  const candidates = devices.filter(
+    (device) =>
+      device.kind === 'device' && (device.appleOs === 'ios' || device.appleOs === 'ipados'),
+  );
+  if (candidates.length === 0 || !(await recordingTransportsAreLocal())) return new Set();
+  const serials = await readUsbSerialNumbers();
+  return new Set(
+    candidates
+      .filter((device) => serials.has(device.id.replaceAll('-', '').toUpperCase()))
+      .map((device) => device.id),
+  );
+}
+
+const USB_SERIAL_NUMBER_LINE = /"USB Serial Number" = "([^"]*)"/g;
+
+/**
+ * The USB serial numbers in the IORegistry, upper case. An iPhone or iPad gives its UDID without
+ * dashes as its USB serial number. A registry that cannot be read shows no cable. The CoreDevice
+ * transport type is not used: it names the transport of the CoreDevice tunnel, which moves to the
+ * network for about two seconds each time a USB capture session closes.
+ */
+async function readUsbSerialNumbers(): Promise<ReadonlySet<string>> {
   const { runCmd } = await import('@agent-device/host-kit/command');
   let result;
   try {
@@ -604,12 +629,12 @@ async function isOnUsbCable(device: DeviceInfo): Promise<boolean> {
       },
     );
   } catch {
-    // A registry that cannot be read shows no cable.
-    return false;
+    return new Set();
   }
-  if (result.exitCode !== 0) return false;
-  const serial = device.id.replaceAll('-', '').toUpperCase();
-  return result.stdout.toUpperCase().includes(`"USB SERIAL NUMBER" = "${serial}"`);
+  if (result.exitCode !== 0) return new Set();
+  return new Set(
+    [...result.stdout.matchAll(USB_SERIAL_NUMBER_LINE)].map((match) => match[1]!.toUpperCase()),
+  );
 }
 
 /** USB capture replaces the runner recorder, so both recording transports must be this host's own. */

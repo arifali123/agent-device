@@ -223,6 +223,7 @@ function makeRuntime(session: SessionState, options: RuntimeOptions = {}) {
         screenRecordingStart: options.screenRecordingStartFact ?? { available: true },
         screenRecordingReattach: { available: true },
         screenRecordingCleanup: { available: true },
+        prepareScreenStream: { available: false, reason: 'owner-capability-missing' },
         ensureReady: unavailable,
         bootTarget: unavailable,
         bootTargetHeadless: unavailable,

@@ -64,6 +64,7 @@ function runtimeFacts(): RuntimeFacts<PlatformRuntimeOperations> {
       screenRecordingStart: unavailable,
       screenRecordingReattach: unavailable,
       screenRecordingCleanup: unavailable,
+      prepareScreenStream: unavailable,
       ensureReady: available,
       bootTarget: unavailable,
       bootTargetHeadless: unavailable,

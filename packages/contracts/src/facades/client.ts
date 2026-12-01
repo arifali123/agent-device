@@ -47,6 +47,8 @@ export type {
   AgentDeviceDevice,
   AgentDeviceSession,
   AgentDeviceSessionDevice,
+  AgentDeviceStream,
+  AgentDeviceStreamTarget,
   DeviceBootOptions,
   DeviceShutdownOptions,
   StartupPerfSample,

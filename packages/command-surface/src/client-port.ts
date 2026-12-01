@@ -3,6 +3,8 @@
 // SDK re-exports these two names from `src/client/client-types.ts` (ADR 0008).
 import type {
   AgentDeviceCapabilitiesResult,
+  AgentDeviceStream,
+  AgentDeviceStreamTarget,
   AgentDeviceClientConfig,
   AgentDeviceDevice,
   AgentDeviceRequestOverrides,
@@ -152,6 +154,17 @@ export type AgentDeviceClient = {
     ) => Promise<AgentDeviceCapabilitiesResult>;
     boot: (options?: DeviceBootOptions) => Promise<CommandResult<'boot'>>;
     shutdown: (options?: DeviceShutdownOptions) => Promise<CommandResult<'shutdown'>>;
+    /** Resolves the live stream URL of the selected cabled iPhone or iPad. Starts nothing. */
+    streamUrl: (
+      options?: AgentDeviceRequestOverrides & AgentDeviceSelectionOptions,
+    ) => Promise<AgentDeviceStreamTarget>;
+    /**
+     * Opens the live stream of the selected cabled iPhone or iPad on the daemon. The first viewer of
+     * a device starts its capture; every viewer shares it.
+     */
+    stream: (
+      options?: AgentDeviceRequestOverrides & AgentDeviceSelectionOptions,
+    ) => Promise<AgentDeviceStream>;
   };
   sessions: {
     list: (options?: AgentDeviceRequestOverrides) => Promise<AgentDeviceSession[]>;

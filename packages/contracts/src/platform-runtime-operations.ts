@@ -12,6 +12,7 @@ import type { NetworkRuntimeHost, NetworkRuntimeOperations } from './network-run
 import type { ScreenRecordingRuntimeHost } from './screen-recording-runtime-host.ts';
 import type { ScreenRecordingRuntimeOperations } from './screen-recording-runtime.ts';
 import type { ScreenshotRuntimeOperations } from './screenshot-runtime.ts';
+import type { ScreenStreamRuntimeOperations } from './device-stream.ts';
 import type { SnapshotRuntimeHost, SnapshotRuntimeOperations } from './snapshot-runtime.ts';
 import type { SelectorObservationRuntimeOperations } from './selector-observation-runtime.ts';
 import type { ViewportRuntimeOperations } from './viewport-runtime.ts';
@@ -69,6 +70,7 @@ export type PlatformRuntimeOperations = AccessibilityAuditRuntimeOperations &
   AppStateRuntimeOperations &
   NetworkRuntimeOperations &
   ScreenRecordingRuntimeOperations &
+  ScreenStreamRuntimeOperations &
   ScreenshotRuntimeOperations &
   SnapshotRuntimeOperations &
   SelectorObservationRuntimeOperations &
@@ -121,6 +123,7 @@ export const captureSnapshotUse = defineUse({
   conditional: ['keyboardEnter', 'keyboardDismiss'],
 });
 export const viewportRuntimeUse = defineUse({ required: ['setViewport'] });
+export const screenStreamRuntimeUse = defineUse({ required: ['prepareScreenStream'] });
 export const focusRuntimeUse = defineUse({ required: ['focusPoint'] });
 export const typeTextRuntimeUse = defineUse({ required: ['typeText'] });
 export const backRuntimeUse = defineUse({ required: ['back'] });

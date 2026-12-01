@@ -150,6 +150,9 @@ export async function composeDaemonRuntimeDeps(
     // off `src/daemon.ts`'s eager closure; what each adapter itself loads stays as lazy as it was.
     const { createDaemonPlatformServices } = await import('./platform-runtime-daemon-services.ts');
     const { createClaimRecoveryGatewayFor } = await import('./platform-runtime-claim-recovery.ts');
+    const { createIosUsbCaptureStreamHost } =
+      await import('./platform-runtime-ios-usb-capture-stream-host.ts');
+    const iosUsbCaptureStreamHost = createIosUsbCaptureStreamHost(host);
 
     // The Apple runner reads its configuration from this runtime's host. Composition runs inside
     // the runtime's entered state, so binding the host here writes that state's slot directly;
@@ -170,6 +173,7 @@ export async function composeDaemonRuntimeDeps(
       deviceRuntimeGateway,
       platformResourceCleanup: createPlatformResourceCleanup(host, ownedProcessRecords),
       claimRecoveryGateway: createClaimRecoveryGatewayFor(host),
+      ...(iosUsbCaptureStreamHost ? { iosUsbCaptureStreamHost } : {}),
       interactorResolution: Object.freeze({
         resolve: async (device: DeviceInfo, runnerContext: RunnerContext) =>
           await getInteractor(device, runnerContext, host),

@@ -196,6 +196,10 @@
       "types": "./src/device-shutdown-runtime.ts",
       "default": "./src/device-shutdown-runtime.ts"
     },
+    "./device-stream": {
+      "types": "./src/device-stream.ts",
+      "default": "./src/device-stream.ts"
+    },
     "./divergence": {
       "types": "./src/facades/divergence.ts",
       "default": "./src/facades/divergence.ts"

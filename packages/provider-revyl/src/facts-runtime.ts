@@ -165,6 +165,8 @@ export function revylFacts(device: DeviceInfo): RuntimeFacts<PlatformRuntimeOper
       screenRecordingStart: recordingUnavailable,
       screenRecordingReattach: recordingUnavailable,
       screenRecordingCleanup: recordingUnavailable,
+      // A Revyl device is not on a USB cable of the daemon's Mac.
+      prepareScreenStream: unavailableFact(PLATFORM_RUNTIME_REASONS.unsupportedProviderMode.reason),
       ...snapshotRuntimeOperationFacts({
         capture: available,
         customActions: customSnapshotUnavailable,

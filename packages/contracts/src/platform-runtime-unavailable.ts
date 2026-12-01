@@ -33,6 +33,7 @@ export type UnavailablePlatformRuntimeFacts = Readonly<{
   appState?: RuntimeOperationUnavailability;
   network: RuntimeOperationUnavailability;
   screenRecording?: RuntimeOperationUnavailability;
+  screenStream?: RuntimeOperationUnavailability;
   screenshot: RuntimeOperationUnavailability;
   snapshot?: RuntimeOperationUnavailability;
   viewport: RuntimeOperationUnavailability;
@@ -90,6 +91,7 @@ const UNAVAILABLE_CELLS = {
   appState: true,
   network: true,
   screenRecording: true,
+  screenStream: true,
   screenshot: true,
   snapshot: true,
   viewport: true,
@@ -198,6 +200,7 @@ export function createUnavailablePlatformRuntimeFacts(
       screenRecordingStart: frozen.screenRecording,
       screenRecordingReattach: frozen.screenRecording,
       screenRecordingCleanup: frozen.screenRecording,
+      prepareScreenStream: frozen.screenStream,
       captureScreenshot: frozen.screenshot,
       captureSnapshot: frozen.snapshot,
       captureSnapshotWithCustomActions: frozen.snapshot,

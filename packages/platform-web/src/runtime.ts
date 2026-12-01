@@ -8,6 +8,7 @@ import {
   whenAdmitted,
   PLATFORM_RUNTIME_REASONS,
 } from '@agent-device/contracts/platform-runtime';
+import { screenStreamFact } from '@agent-device/contracts/device-stream';
 import type {
   PlatformRuntimeHost,
   PlatformRuntimeOperations,
@@ -368,6 +369,7 @@ function webRuntimeFacts(
       screenRecordingStart: webAvailableFact(recordingAvailable, recordingUnavailable),
       screenRecordingReattach: webAvailableFact(recordingAvailable, recordingUnavailable),
       screenRecordingCleanup: webAvailableFact(recordingAvailable, recordingUnavailable),
+      prepareScreenStream: screenStreamFact(device),
       accessibilityAudit: unavailableFact(PLATFORM_RUNTIME_REASONS.unsupportedPlatformLeaf.reason),
       ...snapshotRuntimeOperationFacts({
         capture: browserDevice,

@@ -78,6 +78,7 @@ const FORMATTER_COMMANDS = [
   'shake',
   'shutdown',
   'snapshot',
+  'stream',
   'swipe',
   'telephony',
   'tv-remote',
@@ -123,6 +124,12 @@ const RESPONSE_FIXTURES: Partial<Record<CommandName, unknown>> = {
   },
   devices: [],
   session: { sessions: [] },
+  stream: {
+    platform: 'ios',
+    device: 'iPhone 15 Pro',
+    id: '00008130-001824261190001C',
+    url: 'http://127.0.0.1:4310/streams/00008130-001824261190001C.avcc',
+  },
 };
 
 type RenderCase = { name: CommandName; response: unknown; warns: boolean };

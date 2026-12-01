@@ -7,6 +7,7 @@ import { installManagementCommandFacets } from './install.ts';
 import { prepareCommandFacet } from './prepare.ts';
 import { pushManagementCommandFacets } from './push.ts';
 import { sessionCommandFacet } from './session.ts';
+import { streamCommandFacet } from './stream.ts';
 import { viewportCommandFacet } from './viewport.ts';
 
 export const managementCommandFamily = defineCommandFamilyFromFacets({
@@ -17,6 +18,7 @@ export const managementCommandFamily = defineCommandFamilyFromFacets({
     doctorCommandFacet,
     prepareCommandFacet,
     appsCommandFacet,
+    streamCommandFacet,
     sessionCommandFacet,
     openCommandFacet,
     closeCommandFacet,

@@ -125,7 +125,7 @@ async function reapDecodedEntry(
 }
 
 function shouldRetainWithoutInspection(
-  scope: 'daemon' | 'session',
+  scope: OwnedProcessRecordRead['scope']['kind'],
   record: OwnedProcessRecord,
   policy: ReapPolicy,
 ): boolean {
@@ -137,7 +137,7 @@ function isSelectedPurpose(record: OwnedProcessRecord, policy: ReapPolicy): bool
 }
 
 function isOpenWebSessionSkip(
-  scope: 'daemon' | 'session',
+  scope: OwnedProcessRecordRead['scope']['kind'],
   record: OwnedProcessRecord,
   policy: ReapPolicy,
 ): boolean {

@@ -140,6 +140,7 @@ test('appstate rejects a missing readiness fact even when appState is available'
       screenRecordingStart: { available: false, reason: 'owner-capability-missing' },
       screenRecordingReattach: { available: false, reason: 'owner-capability-missing' },
       screenRecordingCleanup: { available: false, reason: 'owner-capability-missing' },
+      prepareScreenStream: { available: false, reason: 'owner-capability-missing' },
       ensureReady: {
         available: false,
         reason: 'unsupported-device-kind',
@@ -221,6 +222,7 @@ test('sessionless Android appstate inspects once, binds once, and preserves oper
       screenRecordingStart: unavailable,
       screenRecordingReattach: unavailable,
       screenRecordingCleanup: unavailable,
+      prepareScreenStream: unavailable,
       ensureReady: available,
       bootTarget: available,
       bootTargetHeadless: unavailable,

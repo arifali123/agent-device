@@ -123,6 +123,7 @@ const APPLE_SIMULATOR_OPERATION_HOSTS: Readonly<
   screenRecordingStart: 'runner',
   screenRecordingReattach: 'runner',
   screenRecordingCleanup: 'runner',
+  prepareScreenStream: 'simulator',
 });
 
 /**

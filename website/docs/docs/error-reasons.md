@@ -415,6 +415,20 @@ Treat a reason that this page does not list as unknown, not as an error in the r
 | `observation-unavailable` | The runner answered an observe-only snapshot request without an observe-only snapshot. |
 | `empty-snapshot` | XCTest returned a snapshot with no nodes on an iOS simulator. |
 
+### `stream`
+
+| Reason | Meaning |
+| --- | --- |
+| `stream_device_not_on_usb_cable` | The physical iPhone or iPad is not on a USB cable of the daemon's Mac, or its recording transports are not the daemon host's own. |
+| `stream_device_not_leased` | The caller's tenant holds no active lease on the device. |
+| `ios_usb_capture_device_not_found` | Neither the USB screen-capture source learned for the device nor another source with the device name appeared on the host. |
+| `ios_usb_capture_no_frames` | The capture source opened but sent no frame before the first-frame timeout. |
+| `ios_usb_capture_camera_access_not_authorized` | macOS camera access is not authorized for the app that launched the daemon. Nothing prompts for it. |
+| `ios_usb_capture_start_busy` | Another USB capture recording on this Mac, of any user, held the start lock for the whole lock timeout. |
+| `ios_usb_capture_device_name_shared` | No capture source is learned for the device, and the device name is not unique among the unlearned: another Apple device in the daemon's inventory, cabled or wireless, with no learned source, or another USB capture source on this Mac not learned for another device, has it, or the inventory could not be read. |
+| `ios_usb_capture_source_of_another_device` | Another Apple device learned the capture source that matched the device name while this start ran. |
+| `ios_usb_capture_start_lock_unusable` | This user cannot use the file at the start lock path, which every user on this Mac shares. |
+
 ### `telephony`
 
 | Reason | Meaning |

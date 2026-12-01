@@ -538,6 +538,7 @@ function makeGateway(options: { inspectAvailable?: boolean } = {}) {
       screenRecordingStart: { available: true } as const,
       screenRecordingReattach: { available: true } as const,
       screenRecordingCleanup: { available: true } as const,
+      prepareScreenStream: { available: false, reason: 'owner-capability-missing' } as const,
       ensureReady: { available: true } as const,
       appState: { available: true } as const,
       bootTarget: { available: true } as const,

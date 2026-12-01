@@ -995,6 +995,8 @@ function createStubClient(params: {
       capabilities: unexpectedCommandCall,
       boot: unexpectedCommandCall,
       shutdown: unexpectedCommandCall,
+      streamUrl: unexpectedCommandCall,
+      stream: unexpectedCommandCall,
     },
     sessions: {
       list: async () => [],

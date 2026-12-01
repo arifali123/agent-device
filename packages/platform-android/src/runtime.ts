@@ -1,4 +1,5 @@
 import type { EnsureReadyInput } from '@agent-device/contracts/device-readiness-runtime';
+import { screenStreamFact } from '@agent-device/contracts/device-stream';
 import type { NetworkDumpInput } from '@agent-device/contracts/network-runtime';
 import {
   type DeviceBinding,
@@ -332,6 +333,7 @@ export function createAndroidPlatformRuntime(host: PlatformRuntimeHost): Platfor
         screenRecordingStart: available,
         screenRecordingReattach: available,
         screenRecordingCleanup: available,
+        prepareScreenStream: screenStreamFact(device),
         accessibilityAudit: unavailableFact(
           PLATFORM_RUNTIME_REASONS.unsupportedPlatformLeaf.reason,
         ),

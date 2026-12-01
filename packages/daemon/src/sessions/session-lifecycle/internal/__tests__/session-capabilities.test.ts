@@ -757,6 +757,7 @@ function createAdmissionOperationFacts(
     screenRecordingStart: unavailable,
     screenRecordingReattach: unavailable,
     screenRecordingCleanup: unavailable,
+    prepareScreenStream: unavailable,
     ensureReady:
       options.ensureReadyAvailable === undefined
         ? appsFact

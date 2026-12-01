@@ -54,17 +54,23 @@ export type ApplePhysicalDeviceRecorder = 'runner' | 'usb-capture';
  */
 export const IOS_USB_CAPTURE_FALLBACK_REASONS = {
   // Neither the USB screen-capture source learned for the device nor another source with the device name appeared on the host.
-  deviceNotFound: { reason: 'ios_usb_capture_device_not_found' },
+  deviceNotFound: { reason: 'ios_usb_capture_device_not_found', commands: ['stream'] },
   // The capture source opened but sent no frame before the first-frame timeout.
-  noFrames: { reason: 'ios_usb_capture_no_frames' },
+  noFrames: { reason: 'ios_usb_capture_no_frames', commands: ['stream'] },
   // macOS camera access is not authorized for the app that launched the daemon. Nothing prompts for it.
-  cameraAccessNotAuthorized: { reason: 'ios_usb_capture_camera_access_not_authorized' },
+  cameraAccessNotAuthorized: {
+    reason: 'ios_usb_capture_camera_access_not_authorized',
+    commands: ['stream'],
+  },
   // Another USB capture recording on this Mac, of any user, held the start lock for the whole lock timeout.
-  startBusy: { reason: 'ios_usb_capture_start_busy' },
+  startBusy: { reason: 'ios_usb_capture_start_busy', commands: ['stream'] },
   // No capture source is learned for the device, and the device name is not unique among the unlearned: another Apple device in the daemon's inventory, cabled or wireless, with no learned source, or another USB capture source on this Mac not learned for another device, has it, or the inventory could not be read.
-  deviceNameShared: { reason: 'ios_usb_capture_device_name_shared' },
+  deviceNameShared: { reason: 'ios_usb_capture_device_name_shared', commands: ['stream'] },
   // Another Apple device learned the capture source that matched the device name while this start ran.
-  sourceOfAnotherDevice: { reason: 'ios_usb_capture_source_of_another_device' },
+  sourceOfAnotherDevice: {
+    reason: 'ios_usb_capture_source_of_another_device',
+    commands: ['stream'],
+  },
 } as const satisfies ReasonTable<'record'>;
 
 export type IosUsbCaptureFallbackReason =
@@ -107,6 +113,12 @@ export type IosUsbCaptureStream = Readonly<{
   onFormat(listener: (format: IosUsbCaptureStreamFormat) => void): () => void;
   /** Settles when the helper exits; `stderr` holds the end of its stderr. */
   wait: Promise<HostCommandResult>;
+  /**
+   * The helper's process identity, read once its first record is on stdout. A daemon records it, so
+   * the startup reaper stops a helper that a crashed daemon left behind. Empty when the host could
+   * not read the identity.
+   */
+  markers: readonly ManagedProcessIdentity[];
   /** Stops the helper with SIGTERM, and with SIGKILL when it does not exit in time. */
   stop(): Promise<void>;
 }>;
@@ -115,6 +127,20 @@ export type IosUsbCaptureStream = Readonly<{
 export type IosUsbCaptureStreamStart =
   | Readonly<{ status: 'streaming'; stream: IosUsbCaptureStream }>
   | Extract<IosUsbCaptureStart, { status: 'unavailable' }>;
+
+/**
+ * The live USB capture stream of a cabled iPhone or iPad, as the daemon's stream route uses it. The
+ * process root composes it from the Apple screen-recording host.
+ */
+export type IosUsbCaptureStreamHost = Readonly<{
+  /**
+   * The ids of the devices that can stream now: physical iPhones and iPads on a USB cable of this
+   * Mac, whose recording transports are this host's own. It opens no capture source.
+   */
+  streamable(devices: readonly DeviceInfo[]): Promise<ReadonlySet<string>>;
+  /** Starts a stream with the helper's default limits. See `startUsbCaptureStream`. */
+  start(device: DeviceInfo, signal?: AbortSignal): Promise<IosUsbCaptureStreamStart>;
+}>;
 
 export type AppleScreenRecordingClockAnchor = Readonly<{
   wallClockAtMs: number;

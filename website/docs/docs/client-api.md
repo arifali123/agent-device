@@ -378,7 +378,7 @@ Supported command methods:
 
 Domain client methods:
 
-- `client.devices.list()`, `capabilities()`, `boot()`, `shutdown()`
+- `client.devices.list()`, `capabilities()`, `boot()`, `shutdown()`, `streamUrl()`, `stream()`
 - `client.sessions.list()`, `stateDir()`, `close()`, `saveScript()`, `artifacts()`
 - `client.apps.install()`, `reinstall()`, `uninstall()`, `installFromSource()`, `list()`, `open()`, `close()`, `push()`, `triggerEvent()`
 - `client.materializations.release()`
@@ -403,6 +403,17 @@ If the daemon returns a missing or non-object lease, or a lease without a non-em
 The original daemon response is available in `error.details.response`.
 
 `client.devices.list()` returns `AgentDeviceDevice` entries. Their optional `model` and `osVersion` fields describe the hardware and OS when discovery reports them; see [Device discovery](/docs/commands#device-discovery) for the sources.
+
+Every Apple device also carries `usbStreamAvailable`: `true` when it is a physical iPhone or iPad on a USB cable of the daemon's Mac, so `stream` can watch it now.
+
+`client.devices.streamUrl(selection)` resolves the [live screen stream](/docs/commands#live-screen-stream) of the selected device and returns `{ platform, device, id, url }`. It starts nothing. `GET` on `url` streams the device with the daemon token as `Authorization: Bearer` or `x-agent-device-token`. `client.devices.stream(selection)` opens that URL with this client's own credentials and returns the same fields plus `body`, the response in chunks that need not end on a record, and `close()`, which detaches this viewer only:
+
+```ts
+const stream = await client.devices.stream({ udid: '00008130-001824261190001C' });
+for await (const chunk of stream.body) parser.push(chunk); // length-prefixed records: 8 format, 1 avcC, 2 keyframe, 3 delta
+```
+
+Both need a daemon with an HTTP listener. A local daemon without one fails with `COMMAND_FAILED` and `details.reason: "daemon_endpoint_unavailable"`. A refusal before the stream starts rejects with the daemon's typed code and `details.reason`, such as `stream_device_not_on_usb_cable`.
 
 `client.capture.snapshot()` carries an optional `viewport: { width, height }` beside `nodes`: the box those rects are measured in, in the same coordinate space and orientation. Scale and clip against it instead of inferring the screen from the largest rect. When no box was measured, the field is absent rather than zero; see [Coordinates and viewport](/docs/snapshots#coordinates-and-viewport) for what each producer answers with.
 

@@ -8,6 +8,7 @@ import type {
 import { withAtomicPublishTempPathSync } from './atomic-publish.ts';
 
 const RECORD_FILE_NAME = 'owned-processes.json';
+const DEVICE_STREAM_RECORD_FILE_NAME = 'device-stream-processes.json';
 const RECORD_VERSION = 1;
 
 type OwnedProcessRecordFile = Readonly<{
@@ -36,9 +37,11 @@ export function createOwnedProcessRecordStore(options: {
   const stateDir = path.resolve(options.stateDir);
   const sessionsDir = path.resolve(options.sessionsDir);
   const daemonPath = path.join(stateDir, RECORD_FILE_NAME);
+  const deviceStreamPath = path.join(stateDir, DEVICE_STREAM_RECORD_FILE_NAME);
 
   const resolvePath = (scope: OwnedProcessRecordScope): string => {
     if (scope.kind === 'daemon') return daemonPath;
+    if (scope.kind === 'device-streams') return deviceStreamPath;
     const sessionDir = path.resolve(options.resolveSessionDir(scope.sessionId));
     if (path.dirname(sessionDir) !== sessionsDir) {
       throw new TypeError(
@@ -78,7 +81,7 @@ export function createOwnedProcessRecordStore(options: {
       clearRecordPath(resolvePath(scope));
     },
     read() {
-      return readRecordFiles(sessionsDir, daemonPath);
+      return readRecordFiles(sessionsDir, daemonPath, deviceStreamPath);
     },
   });
 }
@@ -127,10 +130,16 @@ export function readOwnedProcessRecordFile(
   }
 }
 
-function readRecordFiles(sessionsDir: string, daemonPath: string): OwnedProcessRecordRead[] {
+function readRecordFiles(
+  sessionsDir: string,
+  daemonPath: string,
+  deviceStreamPath: string,
+): OwnedProcessRecordRead[] {
   const entries: OwnedProcessRecordRead[] = [];
   if (fileExists(daemonPath))
     entries.push(readOwnedProcessRecordFile(daemonPath, { kind: 'daemon' }));
+  if (fileExists(deviceStreamPath))
+    entries.push(readOwnedProcessRecordFile(deviceStreamPath, { kind: 'device-streams' }));
   if (!fs.existsSync(sessionsDir)) return entries;
   for (const entry of fs
     .readdirSync(sessionsDir, { withFileTypes: true })

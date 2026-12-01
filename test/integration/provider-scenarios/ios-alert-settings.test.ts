@@ -358,6 +358,7 @@ function recordingRuntimeFacts(device: DeviceInfo): RuntimeFacts<PlatformRuntime
       screenRecordingStart: unavailableRecording,
       screenRecordingReattach: unavailableRecording,
       screenRecordingCleanup: unavailableRecording,
+      prepareScreenStream: unavailableRecording,
       ensureReady: available,
       bootTarget: available,
       bootTargetHeadless: unavailableRecording,

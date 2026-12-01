@@ -242,6 +242,7 @@ function providerScenarioRuntimeFacts(
       screenRecordingStart: fakeProviderUnavailable,
       screenRecordingReattach: fakeProviderUnavailable,
       screenRecordingCleanup: fakeProviderUnavailable,
+      prepareScreenStream: fakeProviderUnavailable,
       ensureReady: fakeProviderUnavailable,
       bootTarget: fakeProviderUnavailable,
       bootTargetHeadless: fakeProviderUnavailable,

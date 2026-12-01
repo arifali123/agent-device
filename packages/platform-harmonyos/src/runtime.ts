@@ -6,6 +6,7 @@ import {
   unavailableFact,
   whenAdmitted,
 } from '@agent-device/contracts/platform-runtime';
+import { screenStreamFact } from '@agent-device/contracts/device-stream';
 import type {
   PlatformRuntimeHost,
   PlatformRuntimeOperations,
@@ -240,6 +241,7 @@ export function createHarmonyPlatformRuntime(host: PlatformRuntimeHost): Platfor
         screenRecordingStart: recordingFacts,
         screenRecordingReattach: recordingFacts,
         screenRecordingCleanup: recordingFacts,
+        prepareScreenStream: screenStreamFact(device),
         accessibilityAudit: unavailableFact(
           PLATFORM_RUNTIME_REASONS.unsupportedPlatformLeaf.reason,
         ),

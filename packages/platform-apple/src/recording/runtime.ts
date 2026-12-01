@@ -8,6 +8,7 @@ import { execFailureDetails } from '@agent-device/host-kit/command';
 import type { CleanupOutcome, FinishOutcome } from '@agent-device/contracts/durable-resource';
 import type { HostCommandResult } from '@agent-device/contracts/platform-runtime-host';
 import {
+  type RuntimeOperationFact,
   type RuntimeOwnerRef,
   unavailableFact,
   PLATFORM_RUNTIME_REASONS,
@@ -25,6 +26,11 @@ import {
   type ScreenRecordingStartInput,
 } from '@agent-device/contracts/screen-recording-runtime';
 import { PendingTransferGuard } from '@agent-device/contracts/async-lifecycle';
+import {
+  DEVICE_STREAM_REASONS,
+  screenStreamFact,
+  type ScreenStreamRuntimeOperations,
+} from '@agent-device/contracts/device-stream';
 import { createScreenRecordingLiveHandle } from '@agent-device/capture-kit';
 import {
   nativeRecordingPath,
@@ -97,6 +103,48 @@ export function appleScreenRecordingFacts(device: DeviceInfo) {
     );
   }
   return Object.freeze({ available: true } as const);
+}
+
+/**
+ * Whether the device can stream live: as {@link screenStreamFact} says, unless this owner records
+ * through a scoped provider, whose device is not on a USB cable of the daemon's Mac.
+ */
+export function appleScreenStreamFacts(
+  device: DeviceInfo,
+  recordingFacts: RuntimeOperationFact,
+): RuntimeOperationFact {
+  const fact = screenStreamFact(device);
+  if (
+    fact.available &&
+    !recordingFacts.available &&
+    recordingFacts.reason === PLATFORM_RUNTIME_REASONS.unsupportedProviderMode.reason
+  ) {
+    return recordingFacts;
+  }
+  return fact;
+}
+
+/** Checks the USB cable live, which no fact can: a cable comes and goes without a new binding. */
+export function createAppleScreenStreamOperations(params: {
+  host: AppleScreenRecordingOperationHost;
+  device: DeviceInfo;
+}): ScreenStreamRuntimeOperations {
+  const { host, device } = params;
+  return Object.freeze({
+    prepareScreenStream: async () => {
+      if ((await host.screenRecording.apple.physicalDeviceRecorder(device)) === 'usb-capture') {
+        return;
+      }
+      throw new AppError(
+        'UNSUPPORTED_OPERATION',
+        `${device.name} is not on a USB cable of this Mac, or its recording transports are not this host's own`,
+        {
+          reason: DEVICE_STREAM_REASONS.notOnUsbCable.reason,
+          hint: 'Connect the device to the Mac that runs the daemon with a USB cable, then retry.',
+        },
+      );
+    },
+  } satisfies ScreenStreamRuntimeOperations);
 }
 
 export function createAppleScreenRecordingOperations(params: {
