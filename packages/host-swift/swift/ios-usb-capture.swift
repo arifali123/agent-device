@@ -565,6 +565,10 @@ enum IosUsbCapture {
         fail(.noFrames, "no frame from the USB capture device was written; wake and unlock the device")
       }
     }
-    withExtendedLifetime((stopSources, interruptions, fanout)) { dispatchMain() }
+    // AVFoundation posts its notifications, the disconnect among them, from the main run loop, which
+    // dispatchMain never runs. The main run loop also drains the main queue.
+    withExtendedLifetime((stopSources, interruptions, fanout)) {
+      while true { CFRunLoopRun() }
+    }
   }
 }
